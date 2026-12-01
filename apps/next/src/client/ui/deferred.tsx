@@ -10,10 +10,12 @@ export function Deferred({
   children,
   fallback,
   as: Host = 'div',
+  className,
 }: {
   children: ReactNode
   fallback: ReactNode
   as?: 'div' | 'span'
+  className?: string
 }) {
   const host = useRef<HTMLElement | null>(null)
   const [shown, setShown] = useState(false)
@@ -34,6 +36,7 @@ export function Deferred({
   }, [shown, canObserve])
   return (
     <Host
+      className={className}
       ref={(node) => {
         host.current = node
       }}

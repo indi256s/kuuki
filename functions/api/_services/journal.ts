@@ -8,6 +8,7 @@ import {
 import { FLIGHT_COLUMNS, toOwnFlight, type FlightRow } from '../_lib/flights'
 import { familyOf } from '../../../packages/data/src/aircraft-lookup'
 import airlineCatalog from '../../../packages/data/src/airlines.json'
+import { coordinates } from '../../../packages/shared/src/geo'
 import { isDerivedReady, legacyEvidenceStatement } from './derivedState'
 import { journalFirsts, type FirstsInput } from './firsts'
 import type { JournalPayload, JournalRefs } from './journalPayload'
@@ -72,7 +73,14 @@ type JournalRow = FlightRow & {
   destination_country: string | null
   destination_city: string | null
 }
-type AirportRow = { iata: string; name: string; city: string | null; country_code: string | null }
+type AirportRow = {
+  iata: string
+  name: string
+  city: string | null
+  country_code: string | null
+  latitude: number | null
+  longitude: number | null
+}
 type AircraftRow = {
   icao: string
   manufacturer: string | null
@@ -104,7 +112,7 @@ export async function readJournalAll(db: D1Database, userId: string): Promise<Jo
       )
       .bind(userId),
     db
-      .prepare(`SELECT iata, name, city, country_code FROM airports_reference
+      .prepare(`SELECT iata, name, city, country_code, latitude, longitude FROM airports_reference
       WHERE iata IN (SELECT origin FROM flights WHERE user_id = ? UNION SELECT destination FROM flights WHERE user_id = ?)`)
       .bind(userId, userId),
     db
@@ -125,10 +133,12 @@ export async function readJournalAll(db: D1Database, userId: string): Promise<Jo
   const refs: JournalRefs = { airports: {}, airlines: {}, aircraft: {} }
   for (const code of [...new Set(rows.flatMap((row) => [row.origin, row.destination]))].sort()) {
     const ref = airports.get(code)
+    const at = coordinates({ lat: ref?.latitude ?? null, lon: ref?.longitude ?? null })
     refs.airports[code] = {
       city: ref?.city ?? null,
       name: ref?.name ?? code,
       country: ref?.country_code || null,
+      ...(at && { at }),
     }
   }
   for (const code of [...new Set(rows.map((row) => row.airline_iata))]

@@ -11,8 +11,10 @@ import { Button } from '../ui/button'
 import { MakerSwatch } from '../ui/category-mark'
 import { Checkbox } from '../ui/checkbox'
 import { ContextMenu, ContextMenuButton, type ContextMenuItem } from '../ui/context-menu'
+import { Deferred } from '../ui/deferred'
 import { SwipeActions, SwipeActionsRow, type SwipeAction } from '../ui/swipe-actions'
 import { useProgressiveCount } from './progressive'
+import { RouteMap } from './route-map'
 import type { LedgerItem } from './filter'
 import {
   flightCode,
@@ -225,6 +227,11 @@ const FlightRow = memo(function FlightRow({
       aria-current={active ? 'true' : undefined}
       onClick={onRowClick}
     >
+      {mobile && origin?.at && destination?.at && (
+        <Deferred className="jr-map" fallback={null}>
+          <RouteMap from={origin.at} to={destination.at} />
+        </Deferred>
+      )}
       {selectable && (
         <Cell role="cell" className="jr-select" data-no-open>
           <Checkbox
