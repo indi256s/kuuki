@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { persistentOverviewFilter } from '@kuuki/shared/overview/filter'
 import { DEFAULT_ORDER } from '@kuuki/shared/overview/prefs'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -31,13 +32,13 @@ async function OverviewData({
   const [data, preferences] = await Promise.all([getOwnOverviewData(), getOwnOverviewPrefs()])
   if (!data || !preferences || data.ownerId !== ownerId || preferences.ownerId !== ownerId)
     redirect('/signin')
-  const prefs = structuredClone(preferences.prefs)
-  if (year) prefs.filter.period = { years: [Number(year)] }
+  const savedFilter = persistentOverviewFilter(preferences.prefs.filter)
+  const filter = year ? { ...savedFilter, period: { years: [Number(year)] } } : savedFilter
   return (
     <IdentitySnapshot ownerId={ownerId}>
       <OverviewPage
         payload={data.payload}
-        prefs={prefs}
+        prefs={{ ...preferences.prefs, filter }}
         ownerKey={ownerId}
         locale={locale}
         name={name}

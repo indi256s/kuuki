@@ -49,6 +49,11 @@ export function monthOfYear(date: string): number | null {
 const has = <T>(values: readonly T[] | undefined, value: T | null | undefined) =>
   !values?.length || (value != null && values.includes(value))
 
+export function persistentOverviewFilter(filter: OverviewFilter): OverviewFilter {
+  const { period, ...other } = filter
+  return period && 'from' in period ? other : filter
+}
+
 function inPeriod(day: string | null, period: OverviewFilter['period']): boolean {
   if (!period) return true
   if ('years' in period)
