@@ -8,14 +8,20 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ComponentType,
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   type RefObject,
 } from 'react'
-import { Car, MoreHorizontal, Plane, Ship, Train, type IconProps } from '@keyline-icons/react'
+import {
+  Airliner,
+  Ferry,
+  Fingerpost,
+  Railcar,
+  RoadCar,
+  type SignIcon,
+} from '../../ui/terminal-signs'
 import type * as GL from 'maplibre-gl'
 import {
   laneArt,
@@ -65,12 +71,12 @@ const EASE_IN_OUT: [number, number, number, number] = [0.77, 0, 0.175, 1]
 const VEHICLE_PX = 72
 const VEHICLE_PX_PHONE = 56
 
-const WAY_ICONS: Record<VisitWay, ComponentType<IconProps>> = {
-  air: Plane,
-  rail: Train,
-  road: Car,
-  sea: Ship,
-  other: MoreHorizontal,
+const WAY_ICONS: Record<VisitWay, SignIcon> = {
+  air: Airliner,
+  rail: Railcar,
+  road: RoadCar,
+  sea: Ferry,
+  other: Fingerpost,
 }
 
 const VEHICLES: Record<
@@ -738,5 +744,5 @@ function swingTag(node: HTMLElement | null) {
 
 function WayIcon({ way }: { way: VisitWay }) {
   const Icon = WAY_ICONS[way]
-  return <Icon size={18} aria-hidden="true" />
+  return <Icon size={18} />
 }

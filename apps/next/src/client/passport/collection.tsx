@@ -1,6 +1,6 @@
 'use client'
 
-import { Car, PenLine, Plane, Train } from '@keyline-icons/react'
+import { Airliner, Pencil, Railcar, RoadCar, type SignIcon } from '../ui/terminal-signs'
 import type { ReactNode } from 'react'
 import { CountryStamp } from '../stamps'
 import { Button } from '../ui/button'
@@ -16,11 +16,11 @@ import {
 import { CARD_STAMP_SIZE } from './stamp-sizes'
 import './passport.css'
 
-const SOURCE_ICONS: Record<PassportSource, typeof Plane> = {
-  flights: Plane,
-  trains: Train,
-  road: Car,
-  manual: PenLine,
+const SOURCE_ICONS: Record<PassportSource, SignIcon> = {
+  flights: Airliner,
+  trains: Railcar,
+  road: RoadCar,
+  manual: Pencil,
 }
 
 function SourceMarks({ sources, locale }: { sources: PassportSource[]; locale: Locale }) {
@@ -30,7 +30,7 @@ function SourceMarks({ sources, locale }: { sources: PassportSource[]; locale: L
       <span className="passport-card-sources" aria-hidden="true">
         {sources.map((source) => {
           const Icon = SOURCE_ICONS[source]
-          return <Icon key={source} size={14} strokeWidth={1.75} />
+          return <Icon key={source} size={14} />
         })}
       </span>
       <span className="sr-only">

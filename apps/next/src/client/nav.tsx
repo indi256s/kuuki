@@ -4,16 +4,9 @@ import { useLocale } from './preferences'
 
 import { NavigationLink as Link } from './navigation-link'
 import { usePathname } from 'next/navigation'
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-  type SVGProps,
-} from 'react'
-import { BookOpen, GridSquares, Plus, Stamp } from '@keyline-icons/react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Plus } from '@keyline-icons/react'
+import { DepartureBoard, Logbook, PassportStamp, type SignIcon } from './ui/terminal-signs'
 import { AddActions } from './add-actions'
 import { useJournalHref } from './journal-sections'
 import { Menu } from './ui/menu'
@@ -186,11 +179,11 @@ const TABS: readonly {
   href: string
   en: string
   ru: string
-  Icon: ComponentType<SVGProps<SVGSVGElement> & { size?: number }>
+  Icon: SignIcon
 }[] = [
-  { href: '/overview', en: 'Overview', ru: 'Обзор', Icon: GridSquares },
-  { href: '/journal', en: 'Journal', ru: 'Журнал', Icon: BookOpen },
-  { href: '/passport', en: 'Passport', ru: 'Паспорт', Icon: Stamp },
+  { href: '/overview', en: 'Overview', ru: 'Обзор', Icon: DepartureBoard },
+  { href: '/journal', en: 'Journal', ru: 'Журнал', Icon: Logbook },
+  { href: '/passport', en: 'Passport', ru: 'Паспорт', Icon: PassportStamp },
 ]
 
 export function TabBar({ locale: initialLocale = 'en' }: { locale?: Locale }) {
@@ -219,7 +212,7 @@ export function TabBar({ locale: initialLocale = 'en' }: { locale?: Locale }) {
             key={tab.href}
             href={tab.href === '/journal' ? journalHref : tab.href}
             active={isCurrent(pathname, tab.href)}
-            icon={<Icon size={22} strokeWidth={2} aria-hidden="true" />}
+            icon={<Icon size={22} />}
             en={tab.en}
             ru={tab.ru}
             onPointerDown={leave}

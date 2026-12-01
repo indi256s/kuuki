@@ -448,7 +448,7 @@ a.ui-menu-item {
     color: var(--accent-on-tint);
     font-weight: 600;
   }
-  .tab:active {
+  .tab:not([aria-current='page']):active {
     background: var(--surface-inset);
   }
   .tab-add {

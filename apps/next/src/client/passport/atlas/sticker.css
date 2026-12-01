@@ -224,14 +224,27 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+.atlas-sticker-tab .terminal-sign {
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
 @media (hover: hover) and (pointer: fine) {
   .atlas-sticker-tab:hover {
     background: color-mix(in srgb, var(--surface-floating), var(--text) 6%);
+  }
+  .atlas-sticker-tab:hover .terminal-sign {
+    color: var(--accent-text);
+    transform: var(--sign-hint);
   }
 }
 .atlas-sticker-tab:active {
   cursor: grabbing;
   scale: 0.97;
+}
+.atlas-sticker-tab:is(:active, [data-dragging]) .terminal-sign {
+  color: var(--accent-text);
+  transform: var(--sign-hint);
 }
 .atlas-sticker-tab[data-dragging] {
   transition: scale var(--dur-press) var(--ease-out);

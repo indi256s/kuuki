@@ -1,0 +1,28 @@
+.terminal-sign {
+  --sign-hint: none;
+}
+.terminal-sign[data-sign='airliner'] {
+  --sign-hint: translateY(-1.5px);
+}
+.terminal-sign:is([data-sign='railcar'], [data-sign='road-car']) {
+  --sign-hint: scale(1.1);
+}
+.terminal-sign[data-sign='ferry'] {
+  --sign-hint: translateX(1.5px);
+}
+.terminal-sign[data-sign='file-import'] {
+  --sign-hint: translateY(1.5px);
+}
+.terminal-sign[data-sign='pencil'] {
+  --sign-hint: rotate(-10deg);
+  transform-origin: 14% 78%;
+}
+.terminal-sign[data-sign='fingerpost'] {
+  --sign-hint: rotate(-6deg);
+  transform-origin: 50% 92%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-sign[data-sign] {
+    --sign-hint: none;
+  }
+}

@@ -1,9 +1,9 @@
 'use client'
 
 import { useId } from 'react'
-import { Car, Train } from '@keyline-icons/react'
 import type { ModeTotals } from '@kuuki/shared/groundTravel'
 import { formatCount, type Locale } from '../../lib/format'
+import { Railcar, RoadCar } from '../ui/terminal-signs'
 import { approxDistance, coverageNote, knownDuration } from './format'
 import { cities, copy, journeys } from './copy'
 
@@ -12,14 +12,14 @@ type Mode = 'rail' | 'road'
 function Line({ locale, mode, totals }: { locale: Locale; mode: Mode; totals: ModeTotals }) {
   const t = copy[locale]
   const name = mode === 'rail' ? t.totalsRail : t.totalsRoad
-  const Icon = mode === 'rail' ? Train : Car
+  const Icon = mode === 'rail' ? Railcar : RoadCar
   const distanceKnown = totals.distanceCoverage.known > 0
   const distanceNote = coverageNote(locale, totals.distanceCoverage)
   const trainNote = coverageNote(locale, totals.trainMinutesCoverage)
   return (
     <li className="gt-totals-line">
       <p className="gt-mode">
-        <Icon size={16} strokeWidth={2} aria-hidden="true" />
+        <Icon size={16} />
         {name}
       </p>
       <p className="gt-totals-values">

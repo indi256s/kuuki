@@ -1,9 +1,9 @@
 import Link from 'next/link'
-import { Car, Train } from '@keyline-icons/react'
 import { requireOnboardedMember } from '../../../../server/gates'
 import { pageMetadata } from '../../../../server/metadata'
 import { getRequestLocale } from '../../../../server/locale'
 import { IdentitySnapshot } from '../../../../client/activity'
+import { Railcar, RoadCar } from '../../../../client/ui/terminal-signs'
 import { JourneyFormWithOcr } from '../../../../client/ground/form/ocr/with-ocr'
 import { safeReturn } from '../../../../client/ground/form/return-context'
 import '../../../../client/ground/form/ground-form.css'
@@ -57,13 +57,13 @@ export default async function NewJourney({
           <ul>
             <li>
               <Link href={`/ground-travel/new?mode=rail${keep}`}>
-                <Train size={20} aria-hidden="true" />
+                <Railcar size={20} />
                 {ru ? 'Поездка на поезде' : 'Train journey'}
               </Link>
             </li>
             <li>
               <Link href={`/ground-travel/new?mode=road${keep}`}>
-                <Car size={20} aria-hidden="true" />
+                <RoadCar size={20} />
                 {ru ? 'Поездка на авто' : 'Road trip'}
               </Link>
             </li>

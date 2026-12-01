@@ -4,7 +4,7 @@ import { useLocale } from './preferences'
 
 import { NavigationLink as Link } from './navigation-link'
 import { QueueMenuItem } from './queue-summary'
-import { Car, PenLine, Train, Upload } from '@keyline-icons/react'
+import { FileImport, Pencil, Railcar, RoadCar } from './ui/terminal-signs'
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { copy as groundCopy } from './ground/copy'
@@ -26,14 +26,14 @@ export const ADD_GROUPS: readonly (readonly Action[])[] = [
       href: '/import',
       en: 'Flights from files',
       ru: 'Перелёты из файлов',
-      icon: <Upload size={20} strokeWidth={2} aria-hidden="true" />,
+      icon: <FileImport size={20} />,
     },
     {
       id: 'manual',
       href: '/add',
       en: 'Flight by hand',
       ru: 'Перелёт вручную',
-      icon: <PenLine size={20} strokeWidth={2} aria-hidden="true" />,
+      icon: <Pencil size={20} />,
     },
   ],
   [
@@ -42,14 +42,14 @@ export const ADD_GROUPS: readonly (readonly Action[])[] = [
       href: `${GROUND_PATH}/new?mode=rail`,
       en: groundCopy.en.addTrain,
       ru: groundCopy.ru.addTrain,
-      icon: <Train size={20} strokeWidth={2} aria-hidden="true" />,
+      icon: <Railcar size={20} />,
     },
     {
       id: 'road',
       href: `${GROUND_PATH}/new?mode=road`,
       en: groundCopy.en.addRoad,
       ru: groundCopy.ru.addRoad,
-      icon: <Car size={20} strokeWidth={2} aria-hidden="true" />,
+      icon: <RoadCar size={20} />,
     },
   ],
 ]

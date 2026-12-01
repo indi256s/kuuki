@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Car, MoreHorizontal, PlaneLanding, PlaneTakeoff, Plus, Train } from '@keyline-icons/react'
+import { MoreHorizontal, Plus } from '@keyline-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { api, getAuthGeneration } from '@kuuki/client/apiClient'
 import {
@@ -22,6 +22,7 @@ import { Field } from '../ui/field'
 import { Menu, MenuItem } from '../ui/menu'
 import { SegmentedControl } from '../ui/segmented-control'
 import { Sheet } from '../ui/sheet'
+import { Airliner, Railcar, RoadCar } from '../ui/terminal-signs'
 import {
   formatCount,
   formatDateOnly,
@@ -483,11 +484,7 @@ export function CountrySheet({
                       item.kind === 'flight' ? (
                         <li key={`${item.flightId}-${item.endpoint}`}>
                           <a href={journalHref({ flight: item.flightId })}>
-                            {item.endpoint === 'destination' ? (
-                              <PlaneLanding size={18} aria-hidden="true" />
-                            ) : (
-                              <PlaneTakeoff size={18} aria-hidden="true" />
-                            )}
+                            <Airliner size={18} />
                             <span>
                               <time dateTime={item.date.slice(0, 10)}>
                                 {formatDateOnly(locale, item.date.slice(0, 10))}
@@ -561,7 +558,7 @@ export function CountrySheet({
                               data-variant="ghost"
                               href={visitFlightHref(item.id)}
                             >
-                              <PlaneLanding size={18} aria-hidden="true" />
+                              <Airliner size={18} />
                               {ru ? 'Добавить перелёт' : 'Add flight'}
                             </NavigationLink>
                           ) : null}
@@ -754,13 +751,13 @@ export function CountrySheet({
                 >
                   {journeys.map((journey) => {
                     const dates = journeyDates(locale, journey)
-                    const Icon = journey.mode === 'rail' ? Train : Car
+                    const Icon = journey.mode === 'rail' ? Railcar : RoadCar
                     return (
                       <li key={journey.id}>
                         <NavigationLink
                           href={`/ground-travel?journey=${encodeURIComponent(journey.id)}`}
                         >
-                          <Icon size={18} aria-hidden="true" />
+                          <Icon size={18} />
                           <span>
                             {journey.title ||
                               journey.route ||

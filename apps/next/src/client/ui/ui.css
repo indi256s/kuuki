@@ -527,6 +527,13 @@
 .ui-menu-item[data-highlighted] {
   background: var(--hover-surface);
 }
+.ui-menu-item .terminal-sign {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.ui-menu-item[data-highlighted] .terminal-sign {
+  color: var(--accent-text);
+  transform: var(--sign-hint);
+}
 .ui-menu-item[data-variant='danger'] {
   color: var(--danger-text);
 }

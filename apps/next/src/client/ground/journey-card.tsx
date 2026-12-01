@@ -2,7 +2,8 @@
 
 import { Fragment } from 'react'
 import Link from 'next/link'
-import { Car, ChevronRight, Train, TriangleAlert } from '@keyline-icons/react'
+import { ChevronRight, TriangleAlert } from '@keyline-icons/react'
+import { Railcar, RoadCar } from '../ui/terminal-signs'
 import { placeKey, placeLabel, type GroundJourneyDto } from '@kuuki/shared/groundTravel'
 import { formatCount, formatDateOnly, type Locale } from '../../lib/format'
 import { approxDistance, coverageNote, knownDuration } from './format'
@@ -158,7 +159,7 @@ export function JourneyCard({
   onOpen: (id: string) => void
 }) {
   const t = copy[locale]
-  const Icon = journey.mode === 'rail' ? Train : Car
+  const Icon = journey.mode === 'rail' ? Railcar : RoadCar
   const passed = groupOf(journey, today) === 'past-plan'
   const { from, to, steps } = endpoints(journey)
   const route = routeStops(journey)
@@ -194,7 +195,7 @@ export function JourneyCard({
           <div className="gt-card-topline">
             <p className="gt-card-meta">
               <span className="gt-mode">
-                <Icon size={16} strokeWidth={2} aria-hidden="true" />
+                <Icon size={16} />
                 {journey.mode === 'rail' ? t.modeRail : t.modeRoad}
               </span>
               <span>

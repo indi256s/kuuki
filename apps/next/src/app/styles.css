@@ -1083,9 +1083,6 @@ h2 {
   display: flex;
   margin-inline-start: auto;
 }
-:root[data-theme='dark'] .tab[aria-current='page']:active {
-  color: var(--text);
-}
 :root[data-theme='dark'] .auth-status-change,
 :root[data-theme='dark'] .passport-list a {
   color: var(--text);

@@ -1,8 +1,8 @@
 'use client'
 
 import { NavigationLink as Link } from '../navigation-link'
-import { Car, Train } from '@keyline-icons/react'
 import type { Locale } from '../../lib/format'
+import { Railcar, RoadCar } from '../ui/terminal-signs'
 import { copy } from './copy'
 import { withReturn, type GroundView } from './url'
 
@@ -17,7 +17,7 @@ export function AddChooser({ locale, view }: { locale: Locale; view: GroundView 
         data-ground-add="rail"
       >
         <span>
-          <Train size={18} strokeWidth={2} aria-hidden="true" />
+          <Railcar size={18} />
           {t.addTrain}
         </span>
       </Link>
@@ -27,7 +27,7 @@ export function AddChooser({ locale, view }: { locale: Locale; view: GroundView 
         data-ground-add="road"
       >
         <span>
-          <Car size={18} strokeWidth={2} aria-hidden="true" />
+          <RoadCar size={18} />
           {t.addRoad}
         </span>
       </Link>

@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { Car, Train } from '@keyline-icons/react'
+import { Railcar, RoadCar } from '../ui/terminal-signs'
 import { useId, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   placeKey,
@@ -165,7 +165,7 @@ function Route({
   marks: Map<string, StopMark>
 }) {
   const country = countryNamer(locale)
-  const Icon = journey.mode === 'rail' ? Train : Car
+  const Icon = journey.mode === 'rail' ? Railcar : RoadCar
   const stops = stopsOf(locale, journey)
   const oneCountry = new Set(stops.map((stop) => stop.place.countryCode)).size === 1
   return (
@@ -182,7 +182,7 @@ function Route({
           <li key={stop.key} className="gt-stop" data-gap={stop.gap || undefined}>
             {stop.leg && (
               <p className="gt-leg">
-                <Icon size={14} strokeWidth={2} aria-hidden="true" />
+                <Icon size={14} />
                 {stop.leg.vehicle && <span className="gt-leg-vehicle">{stop.leg.vehicle}</span>}
                 {stop.leg.facts.length > 0 && <span>{stop.leg.facts.join(' · ')}</span>}
               </p>
@@ -217,7 +217,7 @@ function Body({ locale, journey }: { locale: Locale; journey: GroundJourneyDto }
   const t = copy[locale]
   const country = countryNamer(locale)
   const { metrics } = journey
-  const Icon = journey.mode === 'rail' ? Train : Car
+  const Icon = journey.mode === 'rail' ? Railcar : RoadCar
   const sketch = sketchOf(journeyPlaces(journey))
   const distanceNote = coverageNote(locale, metrics.distanceCoverage)
   const length = journeyDays(journey.startDate, journey.endDate)
@@ -226,7 +226,7 @@ function Body({ locale, journey }: { locale: Locale; journey: GroundJourneyDto }
     <>
       <p className="gt-card-meta">
         <span className="gt-mode">
-          <Icon size={16} strokeWidth={2} aria-hidden="true" />
+          <Icon size={16} />
           {journey.mode === 'rail' ? t.modeRail : t.modeRoad}
         </span>
         <span className="gt-status" data-status={journey.status}>

@@ -590,6 +590,21 @@
   margin-block-start: 3px;
   color: var(--text-muted);
 }
+.passport-timeline a .terminal-sign {
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .passport-timeline a:hover .terminal-sign {
+    color: var(--accent-text);
+    transform: var(--sign-hint);
+  }
+}
+.passport-timeline a:active .terminal-sign {
+  color: var(--accent-text);
+  transform: var(--sign-hint);
+}
 .passport-timeline time {
   color: var(--text);
   font-variant-numeric: tabular-nums;
