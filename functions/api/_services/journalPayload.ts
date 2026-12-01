@@ -1,3 +1,4 @@
+import type { LatLon } from '../../../packages/shared/src/geo'
 import type { toOwnFlight } from '../_lib/flights'
 
 export type JournalFlight = ReturnType<typeof toOwnFlight> & {
@@ -13,7 +14,10 @@ export type FlightFirsts = {
 }
 
 export type JournalRefs = {
-  airports: Record<string, { city: string | null; name: string; country: string | null }>
+  airports: Record<
+    string,
+    { city: string | null; name: string; country: string | null; at?: LatLon }
+  >
   airlines: Record<string, { name: string }>
   aircraft: Record<
     string,

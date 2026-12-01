@@ -147,6 +147,9 @@ it('returns the whole owner journal with countries, refs, firsts and revisions',
         "UPDATE flights SET airline_iata = 'TK', aircraft_icao = 'A321' WHERE id IN (1, 2)",
       ),
       d.prepare(
+        "UPDATE airports_reference SET latitude = 41.67, longitude = 44.95 WHERE iata = 'TBS'",
+      ),
+      d.prepare(
         "INSERT INTO aircraft_reference (icao,name,manufacturer,model,type,engine_type,engine_count) VALUES ('A321','Airbus A321','Airbus','A321','jet','jet',2)",
       ),
     ],
@@ -171,9 +174,9 @@ it('returns the whole owner journal with countries, refs, firsts and revisions',
     expect(JSON.stringify(body)).not.toContain('DXB')
     expect(body.refs).toEqual({
       airports: {
-        IST: { city: 'IST city', name: 'IST', country: 'TR' },
-        LHR: { city: 'LHR city', name: 'LHR', country: 'GB' },
-        TBS: { city: 'TBS city', name: 'TBS', country: 'GE' },
+        IST: { city: 'IST city', name: 'IST', country: 'TR', at: { lat: 40, lon: 40 } },
+        LHR: { city: 'LHR city', name: 'LHR', country: 'GB', at: { lat: 40, lon: 40 } },
+        TBS: { city: 'TBS city', name: 'TBS', country: 'GE', at: { lat: 41.67, lon: 44.95 } },
         XXX: { city: null, name: 'XXX', country: null },
       },
       airlines: { TK: { name: 'Turkish Airlines' } },
