@@ -48,12 +48,12 @@ export const T = {
   heading: p('Fill from tickets', 'Заполнить по билетам'),
   title: p('Drop or choose tickets', 'Выберите билеты или перетащите сюда'),
   hint: p('Up to 10 files · not stored', 'До 10 файлов · не сохраняются'),
-  problems: p('Tickets that need attention', 'Билеты с ошибками'),
+  problems: p('Tickets that need attention', 'Билеты, требующие внимания'),
   remove: p('Remove', 'Убрать'),
   retry: p('Retry', 'Повторить'),
   stop: p('Stop', 'Остановить'),
   undo: p('Undo', 'Отменить'),
-  cutOff: p('First 10 files taken.', 'Взяты первые 10 файлов.'),
+  cutOff: p('First 10 files taken', 'Взяты первые 10 файлов'),
   readingOne: p('Reading ticket…', 'Читаем билет…'),
 } as const
 
@@ -93,4 +93,4 @@ const status: Record<RowStatus, Pair> = {
   stopped: p('Stopped', 'Остановлено'),
 }
 
-export const statusText = (locale: 'en' | 'ru', key: RowStatus): string => status[key][locale]
+export const statusText = (locale: Locale, key: RowStatus): string => status[key][locale]

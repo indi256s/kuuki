@@ -143,9 +143,10 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
   const progress = total > 0 ? Math.max(0.08, ocr.settledCount / total) : 0
   const showSummary = !ocr.busy && (summary !== '' || ocr.cutOff)
   const showStatus = ocr.busy || showSummary
-  const statusLine = ocr.busy
-    ? `${readingProgress(locale, Math.min(ocr.settledCount + 1, total), total)}${ocr.cutOff ? ` ${T.cutOff[l]}` : ''}`
-    : [summary, ocr.cutOff ? T.cutOff[l] : ''].filter(Boolean).join(' · ')
+  const statusHead = ocr.busy
+    ? readingProgress(locale, Math.min(ocr.settledCount + 1, total), total)
+    : summary
+  const statusLine = [statusHead, ocr.cutOff ? T.cutOff[l] : ''].filter(Boolean).join(' · ')
   const cardMotion = reduced
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: FADE }
     : {
