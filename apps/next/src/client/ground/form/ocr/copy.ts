@@ -47,10 +47,7 @@ const otherPassengerSkipped: CountForms = {
 export const T = {
   heading: p('Fill from tickets', 'Заполнить по билетам'),
   title: p('Drop or choose tickets', 'Выберите билеты или перетащите сюда'),
-  hint: p(
-    'PDF, JPEG, PNG, WebP · up to 10 files, not stored',
-    'PDF, JPEG, PNG, WebP · до 10 файлов, не сохраняются',
-  ),
+  hint: p('Up to 10 files · not stored', 'До 10 файлов · не сохраняются'),
   problems: p('Tickets that need attention', 'Билеты с ошибками'),
   remove: p('Remove', 'Убрать'),
   retry: p('Retry', 'Повторить'),

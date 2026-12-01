@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { CircleAlert, GripVertical } from '@keyline-icons/react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import type { Locale } from '../../../lib/format'
 import { announceShellNotice } from '../../shell-notices'
 import { Button } from '../../ui/button'
@@ -132,6 +132,16 @@ export function RowDetails({
 }
 
 const ROW_SPRING = { type: 'spring', visualDuration: 0.28, bounce: 0 } as const
+const ROW_EXIT = { duration: 0.18, ease: [0.23, 1, 0.32, 1] } as const
+
+function RowFieldset({ children }: { children: ReactNode }) {
+  const present = useIsPresent()
+  return (
+    <fieldset className="gt-row-fieldset" inert={!present}>
+      {children}
+    </fieldset>
+  )
+}
 
 export function OrderedRows<T extends { id: string }>({
   items,
@@ -260,9 +270,10 @@ export function OrderedRows<T extends { id: string }>({
     const current = dragRef.current
     const root = list.current
     if (!current || !root) return
-    const rects = [...root.querySelectorAll<HTMLElement>(':scope > li')].map((row) =>
-      row.getBoundingClientRect(),
-    )
+    const live = new Set(items.map((item) => item.id))
+    const rects = [...root.querySelectorAll<HTMLElement>(':scope > li')]
+      .filter((row) => live.has(row.dataset.rowId ?? ''))
+      .map((row) => row.getBoundingClientRect())
     const over = dropIndexAt(rects, event.clientY)
     if (over !== current.over) {
       current.over = over
@@ -273,20 +284,21 @@ export function OrderedRows<T extends { id: string }>({
   return (
     <>
       <ol className="gt-rows" aria-label={label} ref={list}>
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} mode="popLayout">
           {items.map((item, index) => (
             <motion.li
               key={item.id}
               layout={reduced || dragging ? false : 'position'}
               initial={reduced ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? undefined : { opacity: 0, transition: ROW_EXIT }}
               transition={reduced ? { duration: 0 } : ROW_SPRING}
               className="gt-row"
               data-row-id={item.id}
               data-dragging={drag?.id === item.id ? '' : undefined}
               data-over={drag && drag.over === index && drag.id !== item.id ? '' : undefined}
             >
-              <fieldset className="gt-row-fieldset">
+              <RowFieldset>
                 <legend className="sr-only">{title(item, index)}</legend>
                 <div className="gt-row-header">
                   <span className="gt-row-label" aria-hidden="true">
@@ -350,7 +362,7 @@ export function OrderedRows<T extends { id: string }>({
                   </div>
                 </div>
                 {children(item, index)}
-              </fieldset>
+              </RowFieldset>
             </motion.li>
           ))}
         </AnimatePresence>

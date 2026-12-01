@@ -40,6 +40,8 @@ const EMPTY_BATCH: BatchSummary = {
 }
 
 const BAR_SPRING = { type: 'spring', visualDuration: 0.25, bounce: 0 } as const
+const EXIT = { duration: 0.2, ease: [0.23, 1, 0.32, 1] } as const
+const FADE = { duration: 0.15 } as const
 
 export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Locale }) {
   const l = locale === 'ru' ? 'ru' : 'en'
@@ -140,11 +142,16 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
   const total = ocr.rows.length
   const progress = total > 0 ? Math.max(0.08, ocr.settledCount / total) : 0
   const showSummary = !ocr.busy && (summary !== '' || ocr.cutOff)
-  const barMotion = reduced
-    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.15 } }
+  const showStatus = ocr.busy || showSummary
+  const statusLine = ocr.busy
+    ? `${readingProgress(locale, Math.min(ocr.settledCount + 1, total), total)}${ocr.cutOff ? ` ${T.cutOff[l]}` : ''}`
+    : [summary, ocr.cutOff ? T.cutOff[l] : ''].filter(Boolean).join(' · ')
+  const cardMotion = reduced
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: FADE }
     : {
         initial: { opacity: 0, y: -4 },
         animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: -4, transition: EXIT },
         transition: BAR_SPRING,
       }
 
@@ -162,18 +169,29 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
         onFilesChange={addFiles}
       />
       <AnimatePresence initial={false}>
-        {ocr.busy && (
-          <motion.div key="reading" className="gt-ocr-status-card" {...barMotion}>
+        {showStatus && (
+          <motion.div key="status" className="gt-ocr-status-card" {...cardMotion}>
             <div className="gt-ocr-bar">
               <p className="gt-ocr-bar-text" role="status">
-                {readingProgress(locale, Math.min(ocr.settledCount + 1, total), total)}
-                {ocr.cutOff ? ` ${T.cutOff[l]}` : ''}
+                {statusLine}
               </p>
-              <Button variant="ghost" dense onClick={ocr.stop}>
-                {T.stop[l]}
-              </Button>
+              {ocr.busy ? (
+                <Button variant="ghost" dense onClick={ocr.stop}>
+                  {T.stop[l]}
+                </Button>
+              ) : (
+                batch.addedIds.length > 0 && (
+                  <Button variant="ghost" dense disabled={api.disabled} onClick={undo}>
+                    {T.undo[l]}
+                  </Button>
+                )
+              )}
             </div>
-            <div className="gt-ocr-progress" aria-hidden="true">
+            <div
+              className="gt-ocr-progress"
+              data-done={ocr.busy ? undefined : ''}
+              aria-hidden="true"
+            >
               <motion.span
                 className="gt-ocr-progress-fill"
                 initial={false}
@@ -183,31 +201,22 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
             </div>
           </motion.div>
         )}
-        {showSummary && (
-          <motion.div key="summary" className="gt-ocr-bar gt-ocr-summary" {...barMotion}>
-            <p className="gt-ocr-bar-text" role="status">
-              {[summary, ocr.cutOff ? T.cutOff[l] : ''].filter(Boolean).join(' · ')}
-            </p>
-            {batch.addedIds.length > 0 && (
-              <Button variant="ghost" dense disabled={api.disabled} onClick={undo}>
-                {T.undo[l]}
-              </Button>
-            )}
-          </motion.div>
-        )}
       </AnimatePresence>
       {problems.length > 0 && (
         <ul className="gt-ocr-problems" aria-label={T.problems[l]}>
-          {problems.map((row) => (
-            <ProblemRow
-              key={row.id}
-              row={row}
-              locale={l}
-              disabled={api.disabled}
-              onRetry={() => ocr.retry(row.id)}
-              onRemove={() => removeRow(row.id)}
-            />
-          ))}
+          <AnimatePresence mode="popLayout">
+            {problems.map((row) => (
+              <ProblemRow
+                key={row.id}
+                row={row}
+                locale={l}
+                reduced={reduced}
+                disabled={api.disabled}
+                onRetry={() => ocr.retry(row.id)}
+                onRemove={() => removeRow(row.id)}
+              />
+            ))}
+          </AnimatePresence>
         </ul>
       )}
     </section>
@@ -217,18 +226,28 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
 function ProblemRow({
   row,
   locale,
+  reduced,
   disabled,
   onRetry,
   onRemove,
 }: {
   row: OcrRow
   locale: 'en' | 'ru'
+  reduced: boolean
   disabled: boolean
   onRetry: () => void
   onRemove: () => void
 }) {
   return (
-    <li className="gt-ocr-problem" data-status={row.status}>
+    <motion.li
+      layout={reduced ? false : 'position'}
+      initial={reduced ? false : { opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={reduced ? undefined : { opacity: 0, transition: EXIT }}
+      transition={reduced ? { duration: 0 } : BAR_SPRING}
+      className="gt-ocr-problem"
+      data-status={row.status}
+    >
       <div className="gt-ocr-problem-copy">
         <CircleAlert size={16} strokeWidth={2} aria-hidden="true" />
         <p role={row.status === 'route-full' ? 'alert' : undefined}>
@@ -252,6 +271,6 @@ function ProblemRow({
           {T.remove[locale]}
         </Button>
       </div>
-    </li>
+    </motion.li>
   )
 }

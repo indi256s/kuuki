@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MotionGlobalConfig } from 'motion/react'
 import { useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@kuuki/client/apiClient'
 import type { RailOcrResult, RailTicketCandidate } from '@kuuki/shared/railTicketOcr'
 import { emptyLeg, type LegDraft } from '../model'
 import { RailEditor } from '../rail-editor'
+
+beforeAll(() => {
+  MotionGlobalConfig.skipAnimations = true
+})
+afterAll(() => {
+  MotionGlobalConfig.skipAnimations = false
+})
 
 vi.mock('../../api', () => ({ readRailTicket: vi.fn(), searchPlaces: vi.fn(async () => []) }))
 vi.mock('../../../activity', () => ({ trackPrivateOperation: () => () => {} }))
@@ -163,7 +171,7 @@ describe('RailOcrPanel', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(formLegs()).toEqual(['-→-|-|no date'])
-    expect(screen.queryByText('Added 3 legs')).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Added 3 legs')).toBeNull())
   })
 
   it('refuses a too-large or unsupported file without a request and lists only problems', async () => {

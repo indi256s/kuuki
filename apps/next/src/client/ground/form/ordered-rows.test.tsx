@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MotionGlobalConfig } from 'motion/react'
 import { useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { announceShellNotice } from '../../shell-notices'
 import { moved, OrderedRows, restored, RowDetails, RowFields } from './ordered-rows'
+
+beforeAll(() => {
+  MotionGlobalConfig.skipAnimations = true
+})
+afterAll(() => {
+  MotionGlobalConfig.skipAnimations = false
+})
 
 vi.mock('../../shell-notices', () => ({ announceShellNotice: vi.fn() }))
 
@@ -44,7 +52,7 @@ describe('OrderedRows remove', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Actions for Beta' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
     expect(screen.getByRole('button', { name: 'Actions for Gamma' })).toHaveFocus()
-    expect(names()).toHaveLength(2)
+    await waitFor(() => expect(names()).toHaveLength(2))
     const toast = vi.mocked(announceShellNotice).mock.calls[0]![1]
     expect(toast).toMatchObject({ message: 'Beta removed', actionLabel: 'Undo', duration: 6000 })
     act(() => toast.onAction?.())
