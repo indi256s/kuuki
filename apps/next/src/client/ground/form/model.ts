@@ -13,6 +13,7 @@ import {
   type RailLegInput,
   type RoadPointInput,
 } from '@kuuki/shared/groundTravel'
+import type { RailCandidateField, RailPartialDate } from '@kuuki/shared/railTicketOcr'
 import { isCatalogCountry } from '../../passport/model'
 
 export const newId = (): string => crypto.randomUUID()
@@ -32,6 +33,39 @@ export interface LegDraft {
   durationManual: string
   fromCity?: string
   toCity?: string
+  uncertain?: RailCandidateField[]
+  departurePartial?: RailPartialDate
+  arrivalPartial?: RailPartialDate
+}
+
+export function isBlankLeg(leg: LegDraft): boolean {
+  return (
+    !leg.from &&
+    !leg.to &&
+    leg.fromStation.trim() === '' &&
+    leg.toStation.trim() === '' &&
+    leg.trainNumber.trim() === '' &&
+    leg.operator.trim() === '' &&
+    leg.departureDate.trim() === '' &&
+    leg.departureTime.trim() === '' &&
+    leg.arrivalDate.trim() === '' &&
+    leg.arrivalTime.trim() === '' &&
+    leg.durationManual.trim() === '' &&
+    !leg.fromCity &&
+    !leg.toCity &&
+    !leg.departurePartial &&
+    !leg.arrivalPartial
+  )
+}
+
+export function clearUncertain(
+  uncertain: readonly RailCandidateField[] | undefined,
+  ...fields: RailCandidateField[]
+): RailCandidateField[] | undefined {
+  if (!uncertain || uncertain.length === 0) return undefined
+  const drop = new Set(fields)
+  const next = uncertain.filter((field) => !drop.has(field))
+  return next.length > 0 ? next : undefined
 }
 
 export interface PointDraft {
@@ -146,6 +180,7 @@ export function stateFromDto(dto: GroundJourneyDto, complete: boolean): FormStat
 export type ErrorCode =
   | 'required'
   | 'date'
+  | 'year-required'
   | 'time'
   | 'date-order'
   | 'too-long'
@@ -194,8 +229,11 @@ export function validateState(state: FormState): FormErrors {
       const key = (field: string) => `leg:${leg.id}:${field}`
       if (!leg.from) errors[key('from')] = 'required'
       if (!leg.to) errors[key('to')] = 'required'
-      checkDate(errors, key('departureDate'), leg.departureDate)
-      checkDate(errors, key('arrivalDate'), leg.arrivalDate)
+      if (blank(leg.departureDate) && leg.departurePartial)
+        errors[key('departureDate')] = 'year-required'
+      else checkDate(errors, key('departureDate'), leg.departureDate)
+      if (blank(leg.arrivalDate) && leg.arrivalPartial) errors[key('arrivalDate')] = 'year-required'
+      else checkDate(errors, key('arrivalDate'), leg.arrivalDate)
       checkTime(errors, key('departureTime'), leg.departureTime)
       checkTime(errors, key('arrivalTime'), leg.arrivalTime)
       checkOrder(errors, key('arrivalDate'), leg.departureDate, leg.arrivalDate)

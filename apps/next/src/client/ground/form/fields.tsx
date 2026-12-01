@@ -18,6 +18,10 @@ export function errorText(code: ErrorCode | undefined, locale: Locale): string |
       return ru ? 'Выберите место из списка.' : 'Choose a place from the list.'
     case 'date':
       return ru ? 'Укажите существующую дату.' : 'Use a valid date.'
+    case 'year-required':
+      return ru
+        ? 'Укажите год или выберите другую дату.'
+        : 'Enter the year, or choose another date.'
     case 'time':
       return ru ? 'Время в формате ЧЧ:ММ.' : 'Use a valid time, HH:MM.'
     case 'date-order':
@@ -45,6 +49,7 @@ export function DateField({
   onChange,
   locale,
   error,
+  hint,
   disabled,
 }: {
   label: string
@@ -52,9 +57,10 @@ export function DateField({
   onChange: (value: string) => void
   locale: Locale
   error?: string
+  hint?: string
   disabled?: boolean
 }) {
-  return (
+  const calendar = (
     <Calendar
       label={`${label} (${locale === 'ru' ? 'необязательно' : 'optional'})`}
       value={value}
@@ -66,6 +72,13 @@ export function DateField({
       displayFormat="readable"
     />
   )
+  if (!hint || error) return calendar
+  return (
+    <div className="gt-date-field">
+      {calendar}
+      <p className="gt-muted">{hint}</p>
+    </div>
+  )
 }
 
 export function TimeField({
@@ -74,6 +87,7 @@ export function TimeField({
   onChange,
   locale,
   error,
+  hint,
   disabled,
 }: {
   label: string
@@ -81,6 +95,7 @@ export function TimeField({
   onChange: (value: string) => void
   locale: Locale
   error?: string
+  hint?: string
   disabled?: boolean
 }) {
   return (
@@ -88,6 +103,8 @@ export function TimeField({
       type="time"
       label={label}
       optionalLabel={locale === 'ru' ? 'необязательно' : 'optional'}
+      hint={hint}
+      hintPosition="below"
       value={value}
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}

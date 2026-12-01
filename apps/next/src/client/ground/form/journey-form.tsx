@@ -51,7 +51,7 @@ import {
   validateState,
   type FormState,
 } from './model'
-import { RailEditor, type RailOcrSlotApi, type StoredOcrRow } from './rail-editor'
+import { RailEditor, type RailOcrSlotApi } from './rail-editor'
 import { RoadEditor } from './road-editor'
 import { savedHref } from './return-context'
 import {
@@ -125,7 +125,6 @@ interface Boot {
   baseVersion: number | null
   savedStatus?: GroundStatus
   pending: GroundCommand | null
-  ocr: StoredOcrRow[]
   restored: boolean
   unreadable: boolean
 }
@@ -144,7 +143,6 @@ function boot(
     baseVersion: existing?.version ?? null,
     savedStatus: existing?.status,
     pending: null,
-    ocr: [],
     restored: false,
     unreadable: false,
   }
@@ -158,7 +156,6 @@ function boot(
     baseVersion: draft.baseVersion ?? existing?.version ?? null,
     savedStatus: existing?.status ?? draft.savedStatus,
     pending: draft.pending,
-    ocr: draft.ocr ?? [],
     restored: true,
     unreadable: false,
   }
@@ -189,7 +186,6 @@ function FormBody({
   const [reviewSaved, setReviewSaved] = useState(false)
   const [existingStatus, setExistingStatus] = useState(initial.savedStatus)
   const [baseVersion, setBaseVersion] = useState(initial.baseVersion)
-  const [ocrRows, setOcrRows] = useState(initial.ocr)
   const [ocrEpoch, setOcrEpoch] = useState(0)
   const [laterEdits, setLaterEdits] = useState(false)
   const [rebased, setRebased] = useState(false)
@@ -239,20 +235,15 @@ function FormBody({
       savedStatus: existingStatus,
       state,
       pending,
-      ocr: ocrRows,
     }
     writer.schedule(draft)
     if (pending) writer.flush()
-  }, [state, touched, pending, baseVersion, existingStatus, journeyId, ocrRows, writer])
+  }, [state, touched, pending, baseVersion, existingStatus, journeyId, writer])
 
   const latest = useRef({ state, existingStatus, baseVersion })
   useEffect(() => {
     latest.current = { state, existingStatus, baseVersion }
   })
-  const onUnaddedChange = useCallback((rows: StoredOcrRow[]) => {
-    setOcrRows((current) => (current.length === 0 && rows.length === 0 ? current : rows))
-    if (rows.length > 0) setTouched(true)
-  }, [])
 
   const change = useCallback((next: (current: FormState) => FormState) => {
     setTouched(true)
@@ -427,7 +418,6 @@ function FormBody({
     writer.cancel()
     removeDraft(ownerId, kind)
     attempt.current = null
-    setOcrRows([])
     setOcrEpoch((epoch) => epoch + 1)
     setLaterEdits(false)
     setRebased(false)
@@ -556,11 +546,13 @@ function FormBody({
                 ownerId={ownerId}
                 legs={state.legs}
                 onChange={(legs) => change((current) => ({ ...current, legs }))}
+                onUpdate={(updater) =>
+                  change((current) => ({ ...current, legs: updater(current.legs) }))
+                }
                 locale={locale}
                 errors={showErrors ? errors : {}}
                 disabled={saving}
                 ocrSlot={ocrSlot && ((api) => <Fragment key={ocrEpoch}>{ocrSlot(api)}</Fragment>)}
-                ocrDraft={{ restoredRows: ocrRows, onUnaddedChange }}
               />
             ) : (
               <RoadEditor

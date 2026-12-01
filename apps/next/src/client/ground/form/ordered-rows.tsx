@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { GripVertical } from '@keyline-icons/react'
+import { CircleAlert, GripVertical } from '@keyline-icons/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { Locale } from '../../../lib/format'
 import { announceShellNotice } from '../../shell-notices'
 import { Button } from '../../ui/button'
@@ -42,6 +43,7 @@ export function RowFields({
   locale,
   summary,
   detail,
+  notice,
   complete,
   hasError,
   fresh,
@@ -51,6 +53,7 @@ export function RowFields({
   locale: Locale
   summary: string
   detail?: string
+  notice?: string
   complete: boolean
   hasError: boolean
   fresh: boolean
@@ -67,7 +70,17 @@ export function RowFields({
         <div className="gt-row-summary">
           <div>
             <p className="gt-row-primary">{summary}</p>
-            {detail && <p className="gt-muted">{detail}</p>}
+            {(detail || notice) && (
+              <p className="gt-muted gt-row-detail">
+                {detail && <span>{detail}</span>}
+                {notice && (
+                  <span className="gt-row-notice">
+                    <CircleAlert size={14} strokeWidth={2} aria-hidden="true" />
+                    <span>{notice}</span>
+                  </span>
+                )}
+              </p>
+            )}
           </div>
           <Button
             variant="ghost"
@@ -96,13 +109,15 @@ export function RowFields({
 export function RowDetails({
   locale,
   hasError,
+  defaultOpen = false,
   children,
 }: {
   locale: Locale
   hasError: boolean
+  defaultOpen?: boolean
   children: ReactNode
 }) {
-  const [opened, setOpened] = useState(false)
+  const [opened, setOpened] = useState(defaultOpen)
   if (hasError && !opened) setOpened(true)
   return (
     <Disclosure
@@ -115,6 +130,8 @@ export function RowDetails({
     </Disclosure>
   )
 }
+
+const ROW_SPRING = { type: 'spring', visualDuration: 0.28, bounce: 0 } as const
 
 export function OrderedRows<T extends { id: string }>({
   items,
@@ -144,6 +161,7 @@ export function OrderedRows<T extends { id: string }>({
   label: string
 }) {
   const ru = locale === 'ru'
+  const reduced = useReducedMotion() ?? false
   const list = useRef<HTMLOListElement>(null)
   const pendingFocus = useRef<{ id: string } | { next: string | null } | null>(null)
   const [status, setStatus] = useState('')
@@ -203,16 +221,18 @@ export function OrderedRows<T extends { id: string }>({
     const current = dragRef.current
     dragRef.current = null
     setDrag(null)
-    if (commit && current && current.over !== current.from) {
-      const item = items[current.from]
-      pendingFocus.current = { id: item.id }
-      onMove(current.from, current.over)
-      setStatus(
-        ru
-          ? `${name(item, current.from)}: позиция ${current.over + 1} из ${items.length}`
-          : `${name(item, current.from)} moved to position ${current.over + 1} of ${items.length}`,
-      )
-    }
+    if (!commit || !current) return
+    const from = items.findIndex((item) => item.id === current.id)
+    if (from < 0 || current.over < 0 || current.over >= items.length || current.over === from)
+      return
+    const item = items[from]!
+    pendingFocus.current = { id: item.id }
+    onMove(from, current.over)
+    setStatus(
+      ru
+        ? `${name(item, from)}: позиция ${current.over + 1} из ${items.length}`
+        : `${name(item, from)} moved to position ${current.over + 1} of ${items.length}`,
+    )
   }
   const dragging = drag !== null
   useEffect(() => {
@@ -253,76 +273,87 @@ export function OrderedRows<T extends { id: string }>({
   return (
     <>
       <ol className="gt-rows" aria-label={label} ref={list}>
-        {items.map((item, index) => (
-          <li
-            key={item.id}
-            className="gt-row"
-            data-row-id={item.id}
-            data-dragging={drag?.id === item.id ? '' : undefined}
-            data-over={drag && drag.over === index && drag.id !== item.id ? '' : undefined}
-          >
-            <fieldset className="gt-row-fieldset">
-              <legend className="sr-only">{title(item, index)}</legend>
-              <div className="gt-row-header">
-                <span className="gt-row-label" aria-hidden="true">
-                  {title(item, index)}
-                </span>
-                <div className="gt-row-tools">
-                  <span
-                    className="gt-grip"
-                    aria-hidden="true"
-                    onPointerDown={(event) => startDrag(event, index)}
-                    onPointerMove={dragMove}
-                    onPointerUp={() => endDrag(true)}
-                    onPointerCancel={() => endDrag(false)}
-                  >
-                    <GripVertical size={18} />
+        <AnimatePresence initial={false}>
+          {items.map((item, index) => (
+            <motion.li
+              key={item.id}
+              layout={reduced || dragging ? false : 'position'}
+              initial={reduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={reduced ? { duration: 0 } : ROW_SPRING}
+              className="gt-row"
+              data-row-id={item.id}
+              data-dragging={drag?.id === item.id ? '' : undefined}
+              data-over={drag && drag.over === index && drag.id !== item.id ? '' : undefined}
+            >
+              <fieldset className="gt-row-fieldset">
+                <legend className="sr-only">{title(item, index)}</legend>
+                <div className="gt-row-header">
+                  <span className="gt-row-label" aria-hidden="true">
+                    {title(item, index)}
                   </span>
-                  <Menu
-                    align="end"
-                    trigger={
-                      <Button
-                        variant="ghost"
-                        className="gt-icon-button"
-                        data-row-menu
-                        disabled={disabled}
-                        aria-label={
-                          ru ? `${name(item, index)}: действия` : `Actions for ${name(item, index)}`
-                        }
+                  <div className="gt-row-tools">
+                    <span
+                      className="gt-grip"
+                      aria-hidden="true"
+                      onPointerDown={(event) => startDrag(event, index)}
+                      onPointerMove={dragMove}
+                      onPointerUp={() => endDrag(true)}
+                      onPointerCancel={() => endDrag(false)}
+                    >
+                      <GripVertical size={18} />
+                    </span>
+                    <Menu
+                      align="end"
+                      trigger={
+                        <Button
+                          variant="ghost"
+                          className="gt-icon-button"
+                          data-row-menu
+                          disabled={disabled}
+                          aria-label={
+                            ru
+                              ? `${name(item, index)}: действия`
+                              : `Actions for ${name(item, index)}`
+                          }
+                        >
+                          <span aria-hidden="true">⋯</span>
+                        </Button>
+                      }
+                    >
+                      <MenuItem
+                        disabled={index === 0 || disabled}
+                        onSelect={() => move(index, 'up')}
                       >
-                        <span aria-hidden="true">⋯</span>
-                      </Button>
-                    }
-                  >
-                    <MenuItem disabled={index === 0 || disabled} onSelect={() => move(index, 'up')}>
-                      {ru ? 'Выше' : 'Move up'}
-                    </MenuItem>
-                    <MenuItem
-                      disabled={index === items.length - 1 || disabled}
-                      onSelect={() => move(index, 'down')}
-                    >
-                      {ru ? 'Ниже' : 'Move down'}
-                    </MenuItem>
-                    <MenuItem
-                      danger
-                      disabled={disabled || !!removeDisabledReason}
-                      aria-describedby={removeDisabledReason ? `reason-${item.id}` : undefined}
-                      onSelect={() => remove(index)}
-                    >
-                      {ru ? 'Удалить' : 'Remove'}
-                    </MenuItem>
-                    {removeDisabledReason && (
-                      <p id={`reason-${item.id}`} className="gt-muted">
-                        {removeDisabledReason}
-                      </p>
-                    )}
-                  </Menu>
+                        {ru ? 'Выше' : 'Move up'}
+                      </MenuItem>
+                      <MenuItem
+                        disabled={index === items.length - 1 || disabled}
+                        onSelect={() => move(index, 'down')}
+                      >
+                        {ru ? 'Ниже' : 'Move down'}
+                      </MenuItem>
+                      <MenuItem
+                        danger
+                        disabled={disabled || !!removeDisabledReason}
+                        aria-describedby={removeDisabledReason ? `reason-${item.id}` : undefined}
+                        onSelect={() => remove(index)}
+                      >
+                        {ru ? 'Удалить' : 'Remove'}
+                      </MenuItem>
+                      {removeDisabledReason && (
+                        <p id={`reason-${item.id}`} className="gt-muted">
+                          {removeDisabledReason}
+                        </p>
+                      )}
+                    </Menu>
+                  </div>
                 </div>
-              </div>
-              {children(item, index)}
-            </fieldset>
-          </li>
-        ))}
+                {children(item, index)}
+              </fieldset>
+            </motion.li>
+          ))}
+        </AnimatePresence>
       </ol>
       <p className="gt-sr" role="status" aria-live="polite">
         {status}

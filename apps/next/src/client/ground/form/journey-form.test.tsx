@@ -162,7 +162,7 @@ describe('JourneyForm', () => {
     )
     expect(screen.getByText('ocr panel')).toBeTruthy()
     expect(slot).toHaveBeenCalledWith(
-      expect.objectContaining({ onCandidates: expect.any(Function), disabled: false }),
+      expect.objectContaining({ updateLegs: expect.any(Function), disabled: false }),
     )
   })
 

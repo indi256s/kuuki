@@ -1,12 +1,7 @@
-import { isIsoDate } from '@kuuki/shared/groundTravel'
+import { GROUND_LIMITS, isIsoDate, placeKey } from '@kuuki/shared/groundTravel'
 import { IMPORT_MAX_FILE_BYTES } from '@kuuki/shared/constants'
-import type {
-  RailCandidateField,
-  RailTicketCandidate,
-  RailTicketDate,
-} from '@kuuki/shared/railTicketOcr'
-import { emptyLeg, newId, type LegDraft } from '../model'
-import type { StoredOcrRow } from '../rail-editor'
+import type { RailPartialDate, RailTicketCandidate } from '@kuuki/shared/railTicketOcr'
+import { emptyLeg, isBlankLeg, newId, type LegDraft } from '../model'
 
 export const OCR_MAX_FILES = 10
 export const OCR_CONCURRENCY = 2
@@ -34,128 +29,169 @@ export function precheckFile(file: {
   return file.size > IMPORT_MAX_FILE_BYTES ? 'too-large' : null
 }
 
-export interface PreviewDate {
-  value: string
-  partial: { month: number; day: number } | null
-  year: string
-}
-
-export interface Preview {
-  id: string
-  fromStation: string
-  toStation: string
-  fromCity: string
-  toCity: string
-  trainNumber: string
-  operator: string
-  departureDate: PreviewDate
-  arrivalDate: PreviewDate
-  departureTime: string
-  arrivalTime: string
-  uncertain: readonly RailCandidateField[]
-  cancelled: boolean
-  otherPassenger: boolean
-  include: boolean
-  added: boolean
-}
-
-const toPreviewDate = (date: RailTicketDate): PreviewDate =>
-  typeof date === 'string'
-    ? { value: date, partial: null, year: '' }
-    : date
-      ? { value: '', partial: { month: date.month, day: date.day }, year: '' }
-      : { value: '', partial: null, year: '' }
-
-export function previewFromCandidate(candidate: RailTicketCandidate): Preview {
-  const fromCity = candidate.fromCity ?? ''
-  const toCity = candidate.toCity ?? ''
-  const flagged = candidate.cancelled === true || candidate.otherPassenger === true
-  return {
-    id: newId(),
-    fromStation: candidate.fromStation ?? '',
-    toStation: candidate.toStation ?? '',
-    fromCity,
-    toCity,
-    trainNumber: candidate.trainNumber ?? '',
-    operator: candidate.operator ?? '',
-    departureDate: toPreviewDate(candidate.departureDate),
-    arrivalDate: toPreviewDate(candidate.arrivalDate),
-    departureTime: candidate.departureTime ?? '',
-    arrivalTime: candidate.arrivalTime ?? '',
-    uncertain: candidate.uncertain,
-    cancelled: candidate.cancelled === true,
-    otherPassenger: candidate.otherPassenger === true,
-    include: !flagged,
-    added: false,
-  }
-}
-
-export function resolveDate(date: PreviewDate): string {
-  if (!date.partial) return date.value
-  const year = date.year.trim()
+export function resolvePartialYear(partial: RailPartialDate, yearText: string): string {
+  const year = yearText.trim()
   if (!/^\d{4}$/.test(year)) return ''
-  const iso = `${year}-${String(date.partial.month).padStart(2, '0')}-${String(date.partial.day).padStart(2, '0')}`
+  const iso = `${year}-${String(partial.month).padStart(2, '0')}-${String(partial.day).padStart(2, '0')}`
   return isIsoDate(iso) ? iso : ''
 }
 
-export const dateNeedsYear = (date: PreviewDate): boolean =>
-  date.partial !== null && resolveDate(date) === ''
-
-export const isUncertain = (preview: Preview, field: RailCandidateField): boolean =>
-  preview.uncertain.includes(field)
-
-export function legFromPreview(preview: Preview, base: LegDraft = emptyLeg()): LegDraft {
-  const stated = (value: string, old: string) => value.trim() || old
-  const city = (printed: string, place: LegDraft['from'], old: string | undefined) =>
-    place ? undefined : printed.trim() || old
+export function legFromCandidate(candidate: RailTicketCandidate): LegDraft {
+  const departureDate = typeof candidate.departureDate === 'string' ? candidate.departureDate : ''
+  const departurePartial =
+    candidate.departureDate && typeof candidate.departureDate !== 'string'
+      ? candidate.departureDate
+      : undefined
+  const arrivalDate = typeof candidate.arrivalDate === 'string' ? candidate.arrivalDate : ''
+  const arrivalPartial =
+    candidate.arrivalDate && typeof candidate.arrivalDate !== 'string'
+      ? candidate.arrivalDate
+      : undefined
   return {
-    ...base,
-    fromCity: city(preview.fromCity, base.from, base.fromCity),
-    toCity: city(preview.toCity, base.to, base.toCity),
-    fromStation: stated(preview.fromStation, base.fromStation),
-    toStation: stated(preview.toStation, base.toStation),
-    trainNumber: stated(preview.trainNumber, base.trainNumber),
-    operator: stated(preview.operator, base.operator),
-    departureDate: resolveDate(preview.departureDate) || base.departureDate,
-    arrivalDate: resolveDate(preview.arrivalDate) || base.arrivalDate,
-    departureTime: stated(preview.departureTime, base.departureTime),
-    arrivalTime: stated(preview.arrivalTime, base.arrivalTime),
+    ...emptyLeg(),
+    from: candidate.fromPlace,
+    to: candidate.toPlace,
+    fromCity: candidate.fromPlace
+      ? undefined
+      : (candidate.fromCity ?? candidate.fromStation ?? undefined),
+    toCity: candidate.toPlace ? undefined : (candidate.toCity ?? candidate.toStation ?? undefined),
+    fromStation: candidate.fromStation ?? '',
+    toStation: candidate.toStation ?? '',
+    trainNumber: candidate.trainNumber ?? '',
+    operator: candidate.operator ?? '',
+    departureDate,
+    departurePartial,
+    arrivalDate,
+    arrivalPartial,
+    departureTime: candidate.departureTime ?? '',
+    arrivalTime: candidate.arrivalTime ?? '',
+    uncertain: candidate.uncertain.length > 0 ? [...candidate.uncertain] : undefined,
   }
 }
 
-type RepeatKey = Pick<LegDraft, 'trainNumber' | 'departureDate' | 'fromStation' | 'toStation'>
-const norm = (value: string) => value.trim().toLocaleLowerCase()
-function repeatKey(leg: RepeatKey): string | null {
-  if (norm(leg.fromStation) === '' || norm(leg.toStation) === '') return null
-  return [leg.trainNumber, leg.departureDate, leg.fromStation, leg.toStation].map(norm).join('|')
+const norm = (value: string | undefined | null) => (value ?? '').trim().toLocaleLowerCase()
+
+function endpointKey(place: LegDraft['from'], station: string, city: string | undefined): string {
+  return norm(station) || (place ? placeKey(place) : '') || norm(city)
 }
 
-export function findRepeats(
-  previews: readonly Preview[],
-  formLegs: readonly RepeatKey[],
-): Set<string> {
+function dateKey(value: string, partial: RailPartialDate | undefined): string {
+  const iso = norm(value)
+  if (iso) return iso
+  if (partial)
+    return `--${String(partial.month).padStart(2, '0')}-${String(partial.day).padStart(2, '0')}`
+  return ''
+}
+
+export function repeatKey(leg: LegDraft): string | null {
+  const from = endpointKey(leg.from, leg.fromStation, leg.fromCity)
+  const to = endpointKey(leg.to, leg.toStation, leg.toCity)
+  if (!from || !to) return null
+  const date = dateKey(leg.departureDate, leg.departurePartial)
+  const time = norm(leg.departureTime)
+  const train = norm(leg.trainNumber)
+  if (!date && !time && !train) return null
+  if (date && train) return `train|${from}|${to}|${date}|${train}`
+  return `slot|${from}|${to}|${date}|${time}|${train}`
+}
+
+export interface PreparedCandidates {
+  accepted: LegDraft[]
+  skippedRepeats: number
+  skippedCancelled: number
+  skippedOtherPassenger: number
+}
+
+export function prepareCandidates(
+  existingLegs: readonly LegDraft[],
+  candidates: readonly RailTicketCandidate[],
+): PreparedCandidates {
   const seen = new Set<string>()
-  for (const leg of formLegs) {
+  for (const leg of existingLegs) {
+    if (isBlankLeg(leg)) continue
     const key = repeatKey(leg)
     if (key) seen.add(key)
   }
-  const repeats = new Set<string>()
-  for (const preview of previews) {
-    const key = repeatKey(legFromPreview(preview))
-    if (!key) continue
-    if (seen.has(key)) repeats.add(preview.id)
-    else seen.add(key)
+  const accepted: LegDraft[] = []
+  let skippedRepeats = 0
+  let skippedCancelled = 0
+  let skippedOtherPassenger = 0
+  for (const candidate of candidates) {
+    if (candidate.cancelled === true) {
+      skippedCancelled += 1
+      continue
+    }
+    if (candidate.otherPassenger === true) {
+      skippedOtherPassenger += 1
+      continue
+    }
+    const leg = legFromCandidate(candidate)
+    const key = repeatKey(leg)
+    if (key && seen.has(key)) {
+      skippedRepeats += 1
+      continue
+    }
+    if (key) seen.add(key)
+    accepted.push(leg)
   }
-  return repeats
+  return { accepted, skippedRepeats, skippedCancelled, skippedOtherPassenger }
+}
+
+function compareLegOrder(a: LegDraft, b: LegDraft): number {
+  if (a.departureDate !== b.departureDate) return a.departureDate < b.departureDate ? -1 : 1
+  if (a.departureTime && b.departureTime && a.departureTime !== b.departureTime)
+    return a.departureTime < b.departureTime ? -1 : 1
+  return 0
+}
+
+export interface MergeResult {
+  legs: LegDraft[]
+  replacedBlanks: LegDraft[]
+}
+
+export function mergeLegsChronologically(
+  existing: readonly LegDraft[],
+  incoming: readonly LegDraft[],
+): MergeResult | null {
+  if (incoming.length === 0) return { legs: [...existing], replacedBlanks: [] }
+  const allBlank = existing.length > 0 && existing.every(isBlankLeg)
+  const base = allBlank ? [] : [...existing]
+  const replacedBlanks = allBlank ? [...existing] : []
+  if (base.length + incoming.length > GROUND_LIMITS.children) return null
+
+  const dated = incoming.filter((leg) => isIsoDate(leg.departureDate)).sort(compareLegOrder)
+  const undated = incoming.filter((leg) => !isIsoDate(leg.departureDate))
+  const result = [...base]
+
+  for (const leg of dated) {
+    const index = result.findIndex(
+      (item) => isIsoDate(item.departureDate) && compareLegOrder(leg, item) < 0,
+    )
+    if (index === -1) result.push(leg)
+    else result.splice(index, 0, leg)
+  }
+  for (const leg of undated) result.push(leg)
+  return { legs: result, replacedBlanks }
+}
+
+export function undoAddedLegs(
+  current: readonly LegDraft[],
+  addedIds: ReadonlySet<string>,
+  replacedBlanks: readonly LegDraft[],
+): LegDraft[] {
+  const remaining = current.filter((leg) => !addedIds.has(leg.id))
+  if (remaining.length > 0) return remaining
+  return replacedBlanks.length > 0 ? [...replacedBlanks] : [emptyLeg()]
 }
 
 export type RowStatus =
   | 'waiting'
   | 'reading'
-  | 'found'
+  | 'done'
   | 'none'
   | 'too-large'
   | 'unsupported'
+  | 'route-full'
   | 'failed'
   | 'rate-limited'
   | 'stopped'
@@ -164,14 +200,14 @@ export interface OcrRow {
   id: string
   file: File | null
   fileName: string
-  fileSize: number | null
   status: RowStatus
-  previews: Preview[]
   attempt: number
 }
 
 export const isSettled = (status: RowStatus): boolean =>
   status !== 'waiting' && status !== 'reading'
+export const isProblemStatus = (status: RowStatus): boolean =>
+  isSettled(status) && status !== 'done'
 export const isRefused = (status: RowStatus): boolean =>
   status === 'too-large' || status === 'unsupported'
 export const canRetry = (status: RowStatus): boolean =>
@@ -183,31 +219,9 @@ export function newRow(file: File): OcrRow {
     id: newId(),
     file,
     fileName: file.name,
-    fileSize: file.size,
     status: refused ?? 'waiting',
-    previews: [],
     attempt: 0,
   }
-}
-
-export const rowFromStored = (stored: StoredOcrRow): OcrRow => ({
-  id: stored.id,
-  file: null,
-  fileName: stored.fileName,
-  fileSize: stored.fileSize,
-  status: 'found',
-  previews: stored.previews,
-  attempt: 0,
-})
-
-export function unaddedRows(rows: readonly OcrRow[]): StoredOcrRow[] {
-  const kept: StoredOcrRow[] = []
-  for (const row of rows) {
-    const previews = row.previews.filter((preview) => !preview.added)
-    if (row.status === 'found' && previews.length > 0)
-      kept.push({ id: row.id, fileName: row.fileName, fileSize: row.fileSize, previews })
-  }
-  return kept
 }
 
 export function statusForFailure(error: unknown): RowStatus {
@@ -240,60 +254,19 @@ export function settleRow(
   rows: readonly OcrRow[],
   id: string,
   attempt: number,
-  outcome: { candidates: RailTicketCandidate[] } | { status: RowStatus },
+  status: RowStatus,
 ): OcrRow[] {
-  return rows.map((row) => {
-    if (row.id !== id || row.status !== 'reading' || row.attempt !== attempt) return row
-    if ('status' in outcome) return { ...row, status: outcome.status }
-    return outcome.candidates.length === 0
-      ? { ...row, status: 'none' }
-      : { ...row, status: 'found', previews: outcome.candidates.map(previewFromCandidate) }
-  })
+  return rows.map((row) =>
+    row.id === id && row.status === 'reading' && row.attempt === attempt ? { ...row, status } : row,
+  )
 }
 
 export const retryRow = (rows: readonly OcrRow[], id: string): OcrRow[] =>
   rows.map((row) =>
     row.id === id && canRetry(row.status)
-      ? { ...row, status: 'waiting', previews: [], attempt: row.attempt + 1 }
+      ? { ...row, status: 'waiting', attempt: row.attempt + 1 }
       : row,
   )
-
-export const hasUnclear = (row: OcrRow): boolean =>
-  row.previews.some(
-    (preview) =>
-      preview.uncertain.length > 0 ||
-      dateNeedsYear(preview.departureDate) ||
-      dateNeedsYear(preview.arrivalDate),
-  )
-
-export function patchPreview(
-  rows: readonly OcrRow[],
-  previewId: string,
-  patch: Partial<Preview>,
-): OcrRow[] {
-  return rows.map((row) =>
-    row.previews.some((preview) => preview.id === previewId)
-      ? {
-          ...row,
-          previews: row.previews.map((preview) =>
-            preview.id === previewId ? { ...preview, ...patch } : preview,
-          ),
-        }
-      : row,
-  )
-}
-
-export const allPreviews = (rows: readonly OcrRow[]): Preview[] =>
-  rows.flatMap((row) => row.previews)
-
-export function markAdded(rows: readonly OcrRow[], ids: ReadonlySet<string>): OcrRow[] {
-  return rows.map((row) => ({
-    ...row,
-    previews: row.previews.map((preview) =>
-      ids.has(preview.id) ? { ...preview, added: true, include: false } : preview,
-    ),
-  }))
-}
 
 export async function fileToBase64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer())

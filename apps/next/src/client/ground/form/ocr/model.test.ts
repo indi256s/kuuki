@@ -1,31 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import type { RailTicketCandidate } from '@kuuki/shared/railTicketOcr'
-import { emptyLeg } from '../model'
+import { blankState, emptyLeg, isBlankLeg, validateState } from '../model'
 import {
-  findRepeats,
-  legFromPreview,
+  legFromCandidate,
+  mergeLegsChronologically,
   newRow,
   precheckFile,
-  previewFromCandidate,
-  resolveDate,
+  prepareCandidates,
+  resolvePartialYear,
   retryRow,
   settleRow,
   startRow,
   statusForFailure,
   stopRows,
+  undoAddedLegs,
 } from './model'
 
-const place = (name: string) => ({
+const place = (name: string, countryCode = 'GB') => ({
   source: 'geonames' as const,
   id: name,
   name,
   nameRu: null,
   nameEn: name,
-  countryCode: 'DE',
+  countryCode,
   region: null,
-  lat: 52.5,
-  lon: 13.4,
-  timezone: 'Europe/Berlin',
+  lat: 51.5,
+  lon: -0.12,
+  timezone: 'Europe/London',
   catalogVersion: 'v1',
 })
 
@@ -43,6 +44,8 @@ const candidate = (patch: Partial<RailTicketCandidate> = {}): RailTicketCandidat
   uncertain: [],
   cancelled: null,
   otherPassenger: null,
+  fromPlace: null,
+  toPlace: null,
   ...patch,
 })
 const file = (name: string, type: string, size = 100) => ({ name, type, size })
@@ -83,103 +86,187 @@ describe('row states', () => {
     const reading = startRow([row!], row!.id)!
     const stopped = stopRows(reading)
     expect(stopped[0]!.status).toBe('stopped')
-    const late = settleRow(stopped, row!.id, 1, { candidates: [candidate()] })
+    const late = settleRow(stopped, row!.id, 1, 'done')
     expect(late[0]!.status).toBe('stopped')
-    expect(late[0]!.previews).toEqual([])
   })
 
   it('ignores the answer to an older attempt after a retry', () => {
     const [row] = waiting()
-    const failed = settleRow(startRow([row!], row!.id)!, row!.id, 1, { status: 'failed' })
+    const failed = settleRow(startRow([row!], row!.id)!, row!.id, 1, 'failed')
     const again = startRow(retryRow(failed, row!.id), row!.id)!
-    expect(settleRow(again, row!.id, 1, { status: 'failed' })[0]!.status).toBe('reading')
-    expect(settleRow(again, row!.id, 3, { candidates: [candidate()] })[0]!.status).toBe('found')
+    expect(settleRow(again, row!.id, 1, 'failed')[0]!.status).toBe('reading')
+    expect(settleRow(again, row!.id, 3, 'done')[0]!.status).toBe('done')
   })
 
-  it('keeps rows that already have an answer when stopping', () => {
+  it('keeps rows that already finished when stopping', () => {
     const [row] = waiting()
-    const found = settleRow(startRow([row!], row!.id)!, row!.id, 1, { candidates: [candidate()] })
-    expect(stopRows(found)[0]!.status).toBe('found')
-  })
-
-  it('reads an empty candidate list as no trains', () => {
-    const [row] = waiting()
-    expect(settleRow(startRow([row!], row!.id)!, row!.id, 1, { candidates: [] })[0]!.status).toBe(
-      'none',
-    )
+    const done = settleRow(startRow([row!], row!.id)!, row!.id, 1, 'done')
+    expect(stopRows(done)[0]!.status).toBe('done')
   })
 })
 
-describe('previews never invent a year', () => {
-  const partial = previewFromCandidate(candidate({ departureDate: { month: 3, day: 12 } }))
-
-  it('leaves a partial date empty in the leg until a real year is typed', () => {
-    expect(legFromPreview(partial).departureDate).toBe('')
-    expect(resolveDate({ ...partial.departureDate, year: '26' })).toBe('')
-    expect(resolveDate({ partial: { month: 2, day: 30 }, value: '', year: '2026' })).toBe('')
-    expect(resolveDate({ ...partial.departureDate, year: '2026' })).toBe('2026-03-12')
+describe('legFromCandidate and partial dates', () => {
+  it('leaves a partial date empty on the leg until a valid four-digit year is typed', () => {
+    const leg = legFromCandidate(candidate({ departureDate: { month: 3, day: 12 } }))
+    expect(leg.departureDate).toBe('')
+    expect(leg.departurePartial).toEqual({ month: 3, day: 12 })
+    expect(resolvePartialYear({ month: 3, day: 12 }, '26')).toBe('')
+    expect(resolvePartialYear({ month: 2, day: 30 }, '2026')).toBe('')
+    expect(resolvePartialYear({ month: 3, day: 12 }, '2026')).toBe('2026-03-12')
   })
 
-  it('keeps a stated date and an absent date as they are', () => {
-    expect(legFromPreview(previewFromCandidate(candidate())).departureDate).toBe('2026-03-12')
-    expect(
-      legFromPreview(previewFromCandidate(candidate({ departureDate: null }))).departureDate,
-    ).toBe('')
-  })
-
-  it('keeps a printed city out of the station field and never turns it into a place', () => {
-    const leg = legFromPreview(
-      previewFromCandidate(candidate({ fromStation: null, fromCity: 'Berlin', toCity: 'Praha' })),
+  it('uses resolved catalog places directly and falls back to city or station hints when unmatched', () => {
+    const london = place('London')
+    const matched = legFromCandidate(
+      candidate({
+        fromStation: 'London Paddington',
+        toStation: 'Oxford',
+        fromCity: 'London',
+        toCity: 'Oxford',
+        fromPlace: london,
+        toPlace: null,
+      }),
     )
-    expect(leg.fromStation).toBe('')
-    expect(leg.toStation).toBe('Praha hl.n.')
-    expect(leg.fromCity).toBe('Berlin')
-    expect(leg.toCity).toBe('Praha')
-    expect(leg.from).toBeNull()
-    expect(leg.to).toBeNull()
-  })
+    expect(matched.from).toBe(london)
+    expect(matched.fromCity).toBeUndefined()
+    expect(matched.to).toBeNull()
+    expect(matched.toCity).toBe('Oxford')
 
-  it('replaces only the fields the ticket states on an existing leg', () => {
-    const old = {
-      ...emptyLeg(),
-      from: place('Berlin'),
-      to: place('Praha'),
-      durationManual: '270',
-      operator: 'DB',
-      arrivalTime: '13:00',
-    }
-    const leg = legFromPreview(
-      previewFromCandidate(candidate({ operator: null, arrivalTime: '14:10', fromCity: 'Berlin' })),
-      old,
+    const stationOnly = legFromCandidate(
+      candidate({ fromStation: 'York', fromCity: null, fromPlace: null }),
     )
-    expect(leg.id).toBe(old.id)
-    expect(leg.from).toBe(old.from)
-    expect(leg.to).toBe(old.to)
-    expect(leg.durationManual).toBe('270')
-    expect(leg.operator).toBe('DB')
-    expect(leg.arrivalTime).toBe('14:10')
-    expect(leg.trainNumber).toBe('EC 171')
-    expect(leg.fromCity).toBeUndefined()
-  })
-
-  it('starts cancelled and other-passenger tickets unticked', () => {
-    expect(previewFromCandidate(candidate({ cancelled: true })).include).toBe(false)
-    expect(previewFromCandidate(candidate({ otherPassenger: true })).include).toBe(false)
-    expect(previewFromCandidate(candidate()).include).toBe(true)
+    expect(stationOnly.fromCity).toBe('York')
   })
 })
 
-describe('findRepeats', () => {
-  it('marks the later of two matching previews and a preview that matches a leg in the form', () => {
-    const first = previewFromCandidate(candidate())
-    const second = previewFromCandidate(candidate({ trainNumber: ' ec 171 ' }))
-    const other = previewFromCandidate(candidate({ trainNumber: 'EC 173' }))
-    expect(findRepeats([first, second, other], [])).toEqual(new Set([second.id]))
-    expect(findRepeats([other], [legFromPreview(other)])).toEqual(new Set([other.id]))
+describe('prepareCandidates', () => {
+  it('skips cancelled, other-passenger and duplicate candidates while allowing same-day different times', () => {
+    const existing = [
+      legFromCandidate(
+        candidate({
+          fromStation: 'London Paddington',
+          toStation: 'Oxford',
+          departureDate: '2026-11-21',
+          departureTime: '09:22',
+          trainNumber: null,
+        }),
+      ),
+    ]
+    const prepared = prepareCandidates(existing, [
+      candidate({
+        fromStation: 'London Paddington',
+        toStation: 'Oxford',
+        departureDate: '2026-11-21',
+        departureTime: '09:22',
+        trainNumber: null,
+      }),
+      candidate({
+        fromStation: 'London Paddington',
+        toStation: 'Oxford',
+        departureDate: '2026-11-21',
+        departureTime: '17:39',
+        trainNumber: null,
+      }),
+      candidate({ trainNumber: 'EC 9', cancelled: true }),
+      candidate({ trainNumber: 'EC 10', otherPassenger: true }),
+    ])
+    expect(prepared.accepted).toHaveLength(1)
+    expect(prepared.accepted[0]!.departureTime).toBe('17:39')
+    expect(prepared.skippedRepeats).toBe(1)
+    expect(prepared.skippedCancelled).toBe(1)
+    expect(prepared.skippedOtherPassenger).toBe(1)
   })
-  it('calls nothing a repeat without both stations', () => {
-    const a = previewFromCandidate(candidate({ fromStation: null }))
-    const b = previewFromCandidate(candidate({ fromStation: null }))
-    expect(findRepeats([a, b], []).size).toBe(0)
+
+  it('keeps distinct partial-date days separate and matches identical train+date even when one omits time', () => {
+    const prepared = prepareCandidates(
+      [],
+      [
+        candidate({
+          trainNumber: 'GWR 1',
+          departureDate: { month: 11, day: 23 },
+          departureTime: '09:22',
+        }),
+        candidate({
+          trainNumber: 'GWR 1',
+          departureDate: { month: 11, day: 24 },
+          departureTime: '09:22',
+        }),
+        candidate({
+          trainNumber: 'EC 171',
+          departureDate: '2026-03-12',
+          departureTime: '08:30',
+        }),
+        candidate({
+          trainNumber: 'EC 171',
+          departureDate: '2026-03-12',
+          departureTime: null,
+        }),
+      ],
+    )
+    expect(prepared.accepted).toHaveLength(3)
+    expect(prepared.skippedRepeats).toBe(1)
+  })
+})
+
+describe('mergeLegsChronologically and undoAddedLegs', () => {
+  it('replaces all blank starter legs, sorts chronologically, and restores every blank leg on Undo', () => {
+    const starterA = emptyLeg()
+    const starterB = emptyLeg()
+    expect(isBlankLeg(starterA)).toBe(true)
+
+    const late = legFromCandidate(
+      candidate({ trainNumber: 'L4', departureDate: '2026-11-24', departureTime: '11:15' }),
+    )
+    const first = mergeLegsChronologically([starterA, starterB], [late])!
+    expect(first.replacedBlanks).toEqual([starterA, starterB])
+    expect(first.legs.map((leg) => leg.trainNumber)).toEqual(['L4'])
+
+    const middle = [
+      legFromCandidate(
+        candidate({ trainNumber: 'L2', departureDate: '2026-11-23', departureTime: '09:45' }),
+      ),
+      legFromCandidate(
+        candidate({ trainNumber: 'L3', departureDate: '2026-11-23', departureTime: '11:19' }),
+      ),
+    ]
+    const second = mergeLegsChronologically(first.legs, middle)!
+    expect(second.replacedBlanks).toEqual([])
+
+    const earliest = legFromCandidate(
+      candidate({ trainNumber: 'L1', departureDate: '2026-11-21', departureTime: '09:22' }),
+    )
+    const undated = legFromCandidate(
+      candidate({ trainNumber: 'U1', departureDate: null, departureTime: null }),
+    )
+    const third = mergeLegsChronologically(second.legs, [undated, earliest])!
+    expect(third.legs.map((leg) => leg.trainNumber)).toEqual(['L1', 'L2', 'L3', 'L4', 'U1'])
+
+    const undone = undoAddedLegs(
+      third.legs,
+      new Set(third.legs.map((leg) => leg.id)),
+      first.replacedBlanks,
+    )
+    expect(undone).toEqual([starterA, starterB])
+  })
+
+  it('refuses a merge that would pass 100 legs instead of truncating', () => {
+    const full = Array.from({ length: 100 }, () => ({ ...emptyLeg(), trainNumber: 'X' }))
+    expect(mergeLegsChronologically(full, [legFromCandidate(candidate())])).toBeNull()
+  })
+
+  it('requires resolving a printed partial date before saving the form', () => {
+    const state = blankState('rail')
+    state.legs = [
+      legFromCandidate(
+        candidate({
+          fromPlace: place('London'),
+          toPlace: place('Oxford'),
+          departureDate: { month: 11, day: 23 },
+        }),
+      ),
+    ]
+    expect(validateState(state)).toEqual({
+      [`leg:${state.legs[0]!.id}:departureDate`]: 'year-required',
+    })
   })
 })

@@ -3,77 +3,70 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Plus } from '@keyline-icons/react'
 import { GROUND_LIMITS, placeLabel, railLegDuration } from '@kuuki/shared/groundTravel'
+import type { RailCandidateField, RailPartialDate } from '@kuuki/shared/railTicketOcr'
 import { formatDateOnly, type Locale } from '../../../lib/format'
 import { Button } from '../../ui/button'
 import { Field } from '../../ui/field'
 import { knownDuration } from '../format'
 import { DateField, errorText, TimeField } from './fields'
-import { emptyLeg, legPreview, parseWholeNumber, type FormErrors, type LegDraft } from './model'
-import type { Preview } from './ocr/model'
+import {
+  clearUncertain,
+  emptyLeg,
+  legPreview,
+  parseWholeNumber,
+  type FormErrors,
+  type LegDraft,
+} from './model'
+import { resolvePartialYear } from './ocr/model'
 import { moved, OrderedRows, RowDetails, RowFields } from './ordered-rows'
 import { countryNamer } from '../../passport/model'
-import { PlacePicker, placeDetail } from './place-picker'
-
-export type RailCandidateMode = 'append' | 'replace'
-
-export interface StoredOcrRow {
-  id: string
-  fileName: string
-  fileSize: number | null
-  previews: Preview[]
-}
+import { PlacePicker } from './place-picker'
 
 export interface RailOcrSlotApi {
   legs: readonly LegDraft[]
-  onCandidates: (candidates: LegDraft[], mode: RailCandidateMode, replaceLegId?: string) => boolean
+  updateLegs: (updater: (current: readonly LegDraft[]) => LegDraft[]) => void
   disabled: boolean
-  restoredRows: readonly StoredOcrRow[]
-  onUnaddedChange: (rows: StoredOcrRow[]) => void
 }
 
-export function applyLegCandidates(
-  legs: readonly LegDraft[],
-  candidates: readonly LegDraft[],
-  mode: RailCandidateMode,
-  replaceLegId?: string,
-): LegDraft[] | null {
-  if (candidates.length === 0) return [...legs]
-  const room = (list: LegDraft[]) => (list.length <= GROUND_LIMITS.children ? list : null)
-  if (mode === 'append') return room([...legs, ...candidates])
-  if (replaceLegId === undefined) return room([...candidates])
-  const index = legs.findIndex((leg) => leg.id === replaceLegId)
-  if (index < 0) return room([...legs, ...candidates])
-  return room([...legs.slice(0, index), ...candidates, ...legs.slice(index + 1)])
-}
-
-const ignoreUnadded = () => {}
+const DETAILS_UNCERTAIN: readonly RailCandidateField[] = [
+  'departureTime',
+  'arrivalTime',
+  'fromStation',
+  'toStation',
+  'trainNumber',
+  'operator',
+]
 
 export function RailEditor({
   ownerId,
   legs,
   onChange,
+  onUpdate,
   locale,
   errors,
   disabled,
   ocrSlot,
-  ocrDraft,
 }: {
   ownerId: string
   legs: LegDraft[]
   onChange: (legs: LegDraft[]) => void
+  onUpdate?: (updater: (current: readonly LegDraft[]) => LegDraft[]) => void
   locale: Locale
   errors: FormErrors
   disabled: boolean
   ocrSlot?: (api: RailOcrSlotApi) => ReactNode
-  ocrDraft?: Pick<RailOcrSlotApi, 'restoredRows' | 'onUnaddedChange'>
 }) {
   const ru = locale === 'ru'
   const root = useRef<HTMLDivElement>(null)
   const added = useRef<string | null>(null)
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set())
   const name = (place: LegDraft['from']) => (place ? placeLabel(place, locale) : '?')
+  const mutate = (updater: (current: readonly LegDraft[]) => LegDraft[]) => {
+    if (onUpdate) onUpdate(updater)
+    else onChange(updater(legs))
+  }
   const update = (id: string, patch: Partial<LegDraft>) =>
-    onChange(legs.map((leg) => (leg.id === id ? { ...leg, ...patch } : leg)))
+    mutate((current) => current.map((leg) => (leg.id === id ? { ...leg, ...patch } : leg)))
 
   useEffect(() => {
     const id = added.current
@@ -90,7 +83,7 @@ export function RailEditor({
     const leg = emptyLeg(legs.at(-1)?.to ?? null)
     added.current = leg.id
     setFresh((ids) => new Set(ids).add(leg.id))
-    onChange([...legs, leg])
+    mutate((current) => [...current, leg])
   }
   const full = legs.length >= GROUND_LIMITS.children
 
@@ -99,13 +92,7 @@ export function RailEditor({
       {ocrSlot?.({
         legs,
         disabled,
-        restoredRows: ocrDraft?.restoredRows ?? [],
-        onUnaddedChange: ocrDraft?.onUnaddedChange ?? ignoreUnadded,
-        onCandidates: (candidates, mode, replaceLegId) => {
-          const next = applyLegCandidates(legs, candidates, mode, replaceLegId)
-          if (next) onChange(next)
-          return next !== null
-        },
+        updateLegs: mutate,
       })}
       <OrderedRows
         items={legs}
@@ -118,8 +105,8 @@ export function RailEditor({
             ? `Участок ${index + 1}, ${name(leg.from)} — ${name(leg.to)}`
             : `leg ${index + 1}, ${name(leg.from)} to ${name(leg.to)}`
         }
-        onMove={(from, to) => onChange(moved(legs, from, to))}
-        onRemove={(id) => onChange(legs.filter((leg) => leg.id !== id))}
+        onMove={(from, to) => mutate((current) => moved(current, from, to))}
+        onRemove={(id) => mutate((current) => current.filter((leg) => leg.id !== id))}
         onRestore={onChange}
         removeDisabledReason={
           legs.length <= 1
@@ -183,6 +170,13 @@ function LegFields({
   }
   const prefill = (side: 'from' | 'to') =>
     find?.side === side && pending[side] ? { text: pending[side], nonce: find.nonce } : undefined
+  const check = (...fields: RailCandidateField[]) =>
+    fields.some((field) => leg.uncertain?.includes(field))
+      ? ru
+        ? 'Проверьте'
+        : 'Check this'
+      : undefined
+  const dropCheck = (...fields: RailCandidateField[]) => clearUncertain(leg.uncertain, ...fields)
   const detailsError = [
     'departureTime',
     'arrivalTime',
@@ -192,6 +186,7 @@ function LegFields({
     'operator',
     'durationManual',
   ].some((field) => !!error(field))
+  const detailsUncertain = DETAILS_UNCERTAIN.some((field) => leg.uncertain?.includes(field))
   const country = countryNamer(locale)
   const schedule = useMemo(() => {
     const input = legPreview(leg)
@@ -213,23 +208,27 @@ function LegFields({
   ]
     .filter(Boolean)
     .join(' ')
+  const service = leg.trainNumber.trim() || leg.operator.trim()
+  const crossBorder =
+    leg.from && leg.to && leg.from.countryCode !== leg.to.countryCode
+      ? `${country(leg.from.countryCode)} → ${country(leg.to.countryCode)}`
+      : ''
   const summary =
     leg.from && leg.to ? `${placeLabel(leg.from, locale)} → ${placeLabel(leg.to, locale)}` : ''
-  const detail = [
-    leg.from && leg.to
-      ? `${placeDetail(leg.from, locale, country)} → ${placeDetail(leg.to, locale, country)}`
-      : '',
-    when,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const detail = [when, service].filter(Boolean).join(' · ') || crossBorder
+  const needsYear =
+    (!leg.departureDate && !!leg.departurePartial) || (!leg.arrivalDate && !!leg.arrivalPartial)
+  const notice =
+    leg.uncertain && leg.uncertain.length > 0 ? (ru ? 'Проверьте' : 'Check') : undefined
+
   return (
     <RowFields
       locale={locale}
       summary={summary}
       detail={detail}
+      notice={notice}
       disabled={disabled}
-      complete={!!leg.from && !!leg.to}
+      complete={!!leg.from && !!leg.to && !needsYear}
       hasError={Object.keys(errors).some((key) => key.startsWith(`leg:${leg.id}:`))}
       fresh={fresh}
     >
@@ -239,8 +238,15 @@ function LegFields({
             label={ru ? 'Откуда' : 'From'}
             locale={locale}
             value={leg.from}
-            onChange={(from) => onChange({ from, fromCity: undefined })}
+            onChange={(from) =>
+              onChange({
+                from,
+                fromCity: undefined,
+                uncertain: dropCheck('fromCity'),
+              })
+            }
             error={error('from')}
+            hint={check('fromCity')}
             disabled={disabled}
             prefill={prefill('from')}
           />
@@ -248,8 +254,9 @@ function LegFields({
             label={ru ? 'Куда' : 'To'}
             locale={locale}
             value={leg.to}
-            onChange={(to) => onChange({ to, toCity: undefined })}
+            onChange={(to) => onChange({ to, toCity: undefined, uncertain: dropCheck('toCity') })}
             error={error('to')}
+            hint={check('toCity')}
             disabled={disabled}
             prefill={prefill('to')}
           />
@@ -275,40 +282,98 @@ function LegFields({
           </div>
         )}
         <div className="gt-pair">
-          <DateField
-            label={ru ? 'Дата отправления' : 'Departure date'}
-            value={leg.departureDate}
-            locale={locale}
-            onChange={(departureDate) => onChange({ departureDate })}
-            error={error('departureDate')}
-            disabled={disabled}
-          />
-          <DateField
-            label={ru ? 'Дата прибытия' : 'Arrival date'}
-            value={leg.arrivalDate}
-            locale={locale}
-            onChange={(arrivalDate) => onChange({ arrivalDate })}
-            error={error('arrivalDate')}
-            disabled={disabled}
-          />
+          {leg.departurePartial && !leg.departureDate ? (
+            <PartialDateField
+              label={ru ? 'Дата отправления' : 'Departure date'}
+              partial={leg.departurePartial}
+              locale={locale}
+              disabled={disabled}
+              error={error('departureDate')}
+              uncertain={!!check('departureDate')}
+              onResolve={(departureDate) =>
+                onChange({
+                  departureDate,
+                  departurePartial: undefined,
+                  uncertain: dropCheck('departureDate'),
+                })
+              }
+              onSwitchToFull={() => onChange({ departurePartial: undefined })}
+            />
+          ) : (
+            <DateField
+              label={ru ? 'Дата отправления' : 'Departure date'}
+              value={leg.departureDate}
+              locale={locale}
+              onChange={(departureDate) =>
+                onChange({
+                  departureDate,
+                  departurePartial: undefined,
+                  uncertain: dropCheck('departureDate'),
+                })
+              }
+              error={error('departureDate')}
+              hint={check('departureDate')}
+              disabled={disabled}
+            />
+          )}
+          {leg.arrivalPartial && !leg.arrivalDate ? (
+            <PartialDateField
+              label={ru ? 'Дата прибытия' : 'Arrival date'}
+              partial={leg.arrivalPartial}
+              locale={locale}
+              disabled={disabled}
+              error={error('arrivalDate')}
+              uncertain={!!check('arrivalDate')}
+              onResolve={(arrivalDate) =>
+                onChange({
+                  arrivalDate,
+                  arrivalPartial: undefined,
+                  uncertain: dropCheck('arrivalDate'),
+                })
+              }
+              onSwitchToFull={() => onChange({ arrivalPartial: undefined })}
+            />
+          ) : (
+            <DateField
+              label={ru ? 'Дата прибытия' : 'Arrival date'}
+              value={leg.arrivalDate}
+              locale={locale}
+              onChange={(arrivalDate) =>
+                onChange({
+                  arrivalDate,
+                  arrivalPartial: undefined,
+                  uncertain: dropCheck('arrivalDate'),
+                })
+              }
+              error={error('arrivalDate')}
+              hint={check('arrivalDate')}
+              disabled={disabled}
+            />
+          )}
         </div>
-        <RowDetails locale={locale} hasError={detailsError}>
+        <RowDetails locale={locale} hasError={detailsError} defaultOpen={detailsUncertain}>
           <div className="gt-fields">
             <div className="gt-pair">
               <TimeField
                 label={ru ? 'Время отправления (местное)' : 'Departure time (local)'}
                 value={leg.departureTime}
                 locale={locale}
-                onChange={(departureTime) => onChange({ departureTime })}
+                onChange={(departureTime) =>
+                  onChange({ departureTime, uncertain: dropCheck('departureTime') })
+                }
                 error={error('departureTime')}
+                hint={check('departureTime')}
                 disabled={disabled}
               />
               <TimeField
                 label={ru ? 'Время прибытия (местное)' : 'Arrival time (local)'}
                 value={leg.arrivalTime}
                 locale={locale}
-                onChange={(arrivalTime) => onChange({ arrivalTime })}
+                onChange={(arrivalTime) =>
+                  onChange({ arrivalTime, uncertain: dropCheck('arrivalTime') })
+                }
                 error={error('arrivalTime')}
+                hint={check('arrivalTime')}
                 disabled={disabled}
               />
             </div>
@@ -316,19 +381,27 @@ function LegFields({
               <Field
                 label={ru ? 'Станция отправления' : 'Departure station'}
                 optionalLabel={ru ? 'необязательно' : 'optional'}
+                hint={check('fromStation')}
+                hintPosition="below"
                 value={leg.fromStation}
                 maxLength={GROUND_LIMITS.station}
                 disabled={disabled}
-                onChange={(event) => onChange({ fromStation: event.target.value })}
+                onChange={(event) =>
+                  onChange({ fromStation: event.target.value, uncertain: dropCheck('fromStation') })
+                }
                 error={error('fromStation')}
               />
               <Field
                 label={ru ? 'Станция прибытия' : 'Arrival station'}
                 optionalLabel={ru ? 'необязательно' : 'optional'}
+                hint={check('toStation')}
+                hintPosition="below"
                 value={leg.toStation}
                 maxLength={GROUND_LIMITS.station}
                 disabled={disabled}
-                onChange={(event) => onChange({ toStation: event.target.value })}
+                onChange={(event) =>
+                  onChange({ toStation: event.target.value, uncertain: dropCheck('toStation') })
+                }
                 error={error('toStation')}
               />
             </div>
@@ -336,19 +409,27 @@ function LegFields({
               <Field
                 label={ru ? 'Номер поезда' : 'Train number'}
                 optionalLabel={ru ? 'необязательно' : 'optional'}
+                hint={check('trainNumber')}
+                hintPosition="below"
                 value={leg.trainNumber}
                 maxLength={GROUND_LIMITS.trainNumber}
                 disabled={disabled}
-                onChange={(event) => onChange({ trainNumber: event.target.value })}
+                onChange={(event) =>
+                  onChange({ trainNumber: event.target.value, uncertain: dropCheck('trainNumber') })
+                }
                 error={error('trainNumber')}
               />
               <Field
                 label={ru ? 'Перевозчик' : 'Operator'}
                 optionalLabel={ru ? 'необязательно' : 'optional'}
+                hint={check('operator')}
+                hintPosition="below"
                 value={leg.operator}
                 maxLength={GROUND_LIMITS.operator}
                 disabled={disabled}
-                onChange={(event) => onChange({ operator: event.target.value })}
+                onChange={(event) =>
+                  onChange({ operator: event.target.value, uncertain: dropCheck('operator') })
+                }
                 error={error('operator')}
               />
             </div>
@@ -367,5 +448,66 @@ function LegFields({
         </RowDetails>
       </div>
     </RowFields>
+  )
+}
+
+function PartialDateField({
+  label,
+  partial,
+  locale,
+  disabled,
+  error,
+  uncertain,
+  onResolve,
+  onSwitchToFull,
+}: {
+  label: string
+  partial: RailPartialDate
+  locale: Locale
+  disabled: boolean
+  error?: string
+  uncertain: boolean
+  onResolve: (iso: string) => void
+  onSwitchToFull: () => void
+}) {
+  const ru = locale === 'ru'
+  const [year, setYear] = useState('')
+  const printed = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(
+    new Date(2000, partial.month - 1, partial.day),
+  )
+  const trimmed = year.trim()
+  const invalid = trimmed.length === 4 && resolvePartialYear(partial, trimmed) === ''
+  const hint = ru
+    ? `На билете нет года.${uncertain ? ' Проверьте.' : ''}`
+    : `The ticket has no year.${uncertain ? ' Check this.' : ''}`
+  const shownError = invalid
+    ? ru
+      ? 'Нужен год из четырёх цифр, при котором дата существует.'
+      : 'Use a four-digit year that makes a real date.'
+    : error
+  return (
+    <div className="gt-partial-date">
+      <Field
+        inputMode="numeric"
+        maxLength={4}
+        autoComplete="off"
+        label={`${label}: ${printed}`}
+        placeholder={ru ? 'Год' : 'Year'}
+        hint={hint}
+        hintPosition="below"
+        value={year}
+        disabled={disabled}
+        error={shownError}
+        onChange={(event) => {
+          const next = event.target.value
+          setYear(next)
+          const iso = resolvePartialYear(partial, next)
+          if (iso) onResolve(iso)
+        }}
+      />
+      <Button variant="ghost" dense disabled={disabled} onClick={onSwitchToFull}>
+        {ru ? 'Другая дата' : 'Other date'}
+      </Button>
+    </div>
   )
 }

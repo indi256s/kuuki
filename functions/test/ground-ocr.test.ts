@@ -1,7 +1,15 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { ApiError } from '@google/genai'
 import { onRequestPost as ocr } from '../api/ground-journeys/ocr'
 import { count, createApiDatabase, csrfRequest, testOrigin as origin } from './harness'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
+const placesFixture = readFileSync(join(ROOT, 'db/seed/ground_places_fixture.sql'), 'utf8')
+  .split('\n')
+  .filter((line) => line && !line.startsWith('--'))
 
 const provider = vi.hoisted(() => ({ generateContent: vi.fn() }))
 vi.mock('@google/genai', async (importOriginal) => {
@@ -53,6 +61,8 @@ const row = (extra: Record<string, unknown> = {}) => ({
   to_station: 'München Hbf',
   from_city: '',
   to_city: '',
+  from_country: '',
+  to_country: '',
   departure_year: 0,
   departure_month: 0,
   departure_day: 0,
@@ -164,11 +174,138 @@ it('returns two legs in document order with printed fields only', async () => {
         uncertain: ['operator'],
         cancelled: false,
         otherPassenger: null,
+        fromPlace: null,
+        toPlace: null,
       },
-      expect.objectContaining({ fromStation: 'Salzburg Hbf', fromCity: 'Salzburg' }),
+      expect.objectContaining({
+        fromStation: 'Salzburg Hbf',
+        fromCity: 'Salzburg',
+        fromPlace: null,
+        toPlace: null,
+      }),
     ],
     warnings: [],
   })
+})
+
+it('resolves confident catalog places by city and country, leaving ambiguous or countryless names null', async () => {
+  await api.db.batch(placesFixture.map((sql) => api.db.prepare(sql)))
+  reply([
+    row({
+      from_station: 'London Paddington',
+      to_station: 'Paris Gare du Nord',
+      from_city: 'London',
+      from_country: 'GB',
+      to_city: 'Paris',
+      to_country: 'FR',
+    }),
+    row({
+      from_station: 'London Station',
+      to_station: 'Paris Station',
+      from_city: 'London',
+      from_country: 'CA',
+      to_city: 'Paris',
+      to_country: 'US',
+    }),
+    row({
+      from_station: 'London Terminals',
+      to_station: 'Tbilisi',
+      from_city: 'London',
+      from_country: '',
+      to_city: '',
+      to_country: 'GE',
+    }),
+  ])
+  const response = await post({ content: PNG }, 'u-places')
+  expect(response.status).toBe(200)
+  const { candidates } = (await response.json()) as {
+    candidates: Array<{
+      fromPlace: { id: string; countryCode: string } | null
+      toPlace: { id: string; countryCode: string } | null
+    }>
+  }
+  expect(candidates[0]!.fromPlace).toMatchObject({ id: '2643743', countryCode: 'GB' })
+  expect(candidates[0]!.toPlace).toMatchObject({ id: '2988507', countryCode: 'FR' })
+  expect(candidates[1]!.fromPlace).toMatchObject({ id: '6058560', countryCode: 'CA' })
+  expect(candidates[1]!.toPlace).toBeNull()
+  expect(candidates[2]!.fromPlace).toBeNull()
+  expect(candidates[2]!.toPlace).toMatchObject({ id: '611717', countryCode: 'GE' })
+})
+
+it('fills a partial date when another leg on the same ticket prints the year for the same day and month', async () => {
+  reply([
+    row({
+      from_station: 'Manchester Victoria',
+      to_station: 'York',
+      departure_year: 2026,
+      departure_month: 11,
+      departure_day: 23,
+    }),
+    row({
+      from_station: 'York',
+      to_station: 'Newcastle',
+      departure_year: 0,
+      departure_month: 11,
+      departure_day: 23,
+    }),
+  ])
+  const { candidates } = (await (await post({ content: PNG }, 'u-year')).json()) as {
+    candidates: Array<{ departureDate: unknown }>
+  }
+  expect(candidates[0]!.departureDate).toBe('2026-11-23')
+  expect(candidates[1]!.departureDate).toBe('2026-11-23')
+})
+
+it('does not propagate an uncertain year, drops combined connection summaries, and skips place resolution on uncertain cities', async () => {
+  await api.db.batch(
+    placesFixture.map((sql) =>
+      api.db.prepare(sql.replace(/^INSERT INTO/, 'INSERT OR IGNORE INTO')),
+    ),
+  )
+  reply([
+    row({
+      from_station: 'Manchester',
+      to_station: 'Newcastle',
+      from_city: 'Manchester',
+      to_city: 'Newcastle',
+      departure_year: 2025,
+      departure_month: 11,
+      departure_day: 23,
+      uncertain: ['departure_date'],
+    }),
+    row({
+      from_station: 'Manchester',
+      to_station: 'York',
+      from_city: 'London',
+      from_country: 'GB',
+      departure_year: 0,
+      departure_month: 11,
+      departure_day: 23,
+      uncertain: ['from_city'],
+    }),
+    row({
+      from_station: 'York',
+      to_station: 'Newcastle',
+      departure_year: 0,
+      departure_month: 11,
+      departure_day: 23,
+    }),
+  ])
+  const { candidates } = (await (await post({ content: PNG }, 'u-summary')).json()) as {
+    candidates: Array<{
+      fromStation: string | null
+      toStation: string | null
+      departureDate: unknown
+      fromPlace: unknown
+    }>
+  }
+  expect(candidates).toHaveLength(2)
+  expect(candidates.map((c) => `${c.fromStation}→${c.toStation}`)).toEqual([
+    'Manchester→York',
+    'York→Newcastle',
+  ])
+  expect(candidates[0]!.departureDate).toEqual({ month: 11, day: 23 })
+  expect(candidates[0]!.fromPlace).toBeNull()
 })
 
 it('keeps a date without a printed year partial and never invents a year', async () => {

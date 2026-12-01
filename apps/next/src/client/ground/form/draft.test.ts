@@ -113,48 +113,25 @@ describe('ground drafts', () => {
     expect(stored({ ...good, journeyId: newId() })).toBeNull()
   })
 
-  it('keeps unadded OCR previews as editable fields only', () => {
+  it('preserves leg uncertain flags and partial dates while ignoring legacy ocr rows', () => {
     const base = draft()
-    const row = {
-      id: 'row-1',
-      fileName: 'ticket.pdf',
-      fileSize: 1200,
-      file: 'must not survive',
-      rawText: 'must not survive',
-      previews: [
-        {
-          id: 'p1',
-          fromStation: 'Berlin Hbf',
-          toStation: '',
-          fromCity: 'Berlin',
-          toCity: '',
-          trainNumber: 'EC 171',
-          operator: '',
-          departureDate: { value: '', partial: { month: 3, day: 12 }, year: '' },
-          arrivalDate: { value: '', partial: null, year: '' },
-          departureTime: '08:30',
-          arrivalTime: '',
-          uncertain: ['fromStation'],
-          cancelled: false,
-          otherPassenger: false,
-          include: true,
-          added: true,
-        },
-      ],
+    base.state.legs[0] = {
+      ...base.state.legs[0]!,
+      uncertain: ['operator', 'bogus' as never],
+      departurePartial: { month: 11, day: 23 },
+      arrivalPartial: { month: 99, day: 1 },
     }
     localStorage.setItem(
       draftStorageKey('owner-a', 'new-rail'),
-      JSON.stringify({ ...base, ocr: [row] }),
+      JSON.stringify({ ...base, ocr: [{ id: 'legacy', fileName: 'old.pdf', previews: [] }] }),
     )
     const read = readDraft('owner-a', 'new-rail', 'rail')
-    const ocr = read.status === 'ok' ? read.draft.ocr : []
-    expect(ocr).toHaveLength(1)
-    expect(Object.keys(ocr![0]!).sort()).toEqual(['fileName', 'fileSize', 'id', 'previews'])
-    expect(ocr![0]!.previews[0]).toMatchObject({
-      trainNumber: 'EC 171',
-      departureDate: { partial: { month: 3, day: 12 } },
-      added: false,
-    })
+    expect(read.status).toBe('ok')
+    if (read.status === 'ok') {
+      expect(read.draft.state.legs[0]!.uncertain).toEqual(['operator'])
+      expect(read.draft.state.legs[0]!.departurePartial).toEqual({ month: 11, day: 23 })
+      expect(read.draft.state.legs[0]!.arrivalPartial).toBeUndefined()
+    }
   })
 
   it('stops a queued write once the identity resets', () => {

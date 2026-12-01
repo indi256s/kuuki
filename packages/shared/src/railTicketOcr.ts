@@ -1,3 +1,5 @@
+import type { GroundPlaceSnapshot } from './groundTravel'
+
 export interface RailPartialDate {
   month: number
   day: number
@@ -32,6 +34,8 @@ export interface RailTicketCandidate {
   uncertain: RailCandidateField[]
   cancelled: boolean | null
   otherPassenger: boolean | null
+  fromPlace: GroundPlaceSnapshot | null
+  toPlace: GroundPlaceSnapshot | null
 }
 
 export type RailOcrWarning = { code: 'ROWS_DROPPED'; count: number }

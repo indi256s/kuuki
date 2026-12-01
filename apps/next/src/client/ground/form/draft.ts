@@ -5,9 +5,12 @@ import {
   type GroundMode,
   type GroundStatus,
 } from '@kuuki/shared/groundTravel'
+import {
+  RAIL_CANDIDATE_FIELDS,
+  type RailCandidateField,
+  type RailPartialDate,
+} from '@kuuki/shared/railTicketOcr'
 import type { FormState, LegDraft, PointDraft } from './model'
-import type { Preview, PreviewDate } from './ocr/model'
-import type { StoredOcrRow } from './rail-editor'
 
 export const DRAFT_VERSION = 1
 
@@ -20,7 +23,6 @@ export interface Draft {
   savedStatus?: GroundStatus
   state: FormState
   pending: GroundCommand | null
-  ocr?: StoredOcrRow[]
 }
 
 export type DraftRead = { status: 'none' } | { status: 'ok'; draft: Draft } | { status: 'invalid' }
@@ -34,6 +36,33 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 
 function place(value: unknown) {
   return value === null || value === undefined ? null : parsePlaceSnapshot(value)
+}
+
+const VALID_UNCERTAIN = new Set<string>(RAIL_CANDIDATE_FIELDS)
+
+function parsePartialDate(value: unknown): RailPartialDate | undefined {
+  if (!isRecord(value)) return undefined
+  const { month, day } = value
+  if (
+    typeof month === 'number' &&
+    Number.isInteger(month) &&
+    month >= 1 &&
+    month <= 12 &&
+    typeof day === 'number' &&
+    Number.isInteger(day) &&
+    day >= 1 &&
+    day <= 31
+  )
+    return { month, day }
+  return undefined
+}
+
+function parseUncertain(value: unknown): RailCandidateField[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const fields = value.filter(
+    (field): field is RailCandidateField => typeof field === 'string' && VALID_UNCERTAIN.has(field),
+  )
+  return fields.length > 0 ? fields : undefined
 }
 
 function leg(value: unknown): LegDraft | null {
@@ -53,6 +82,9 @@ function leg(value: unknown): LegDraft | null {
     durationManual: text(value.durationManual),
     fromCity: text(value.fromCity) || undefined,
     toCity: text(value.toCity) || undefined,
+    uncertain: parseUncertain(value.uncertain),
+    departurePartial: parsePartialDate(value.departurePartial),
+    arrivalPartial: parsePartialDate(value.arrivalPartial),
   }
 }
 
@@ -109,63 +141,6 @@ function parsePending(value: unknown, mode: GroundMode, journeyId: string): Grou
   return value as unknown as GroundCommand
 }
 
-function previewDate(value: unknown): PreviewDate {
-  const none: PreviewDate = { value: '', partial: null, year: '' }
-  if (!isRecord(value)) return none
-  const partial = isRecord(value.partial) ? value.partial : null
-  const month = partial?.month
-  const day = partial?.day
-  return {
-    value: text(value.value),
-    partial:
-      Number.isInteger(month) && Number.isInteger(day)
-        ? { month: month as number, day: day as number }
-        : null,
-    year: text(value.year),
-  }
-}
-
-function preview(value: unknown): Preview | null {
-  if (!isRecord(value) || typeof value.id !== 'string' || value.id === '') return null
-  return {
-    id: value.id,
-    fromStation: text(value.fromStation),
-    toStation: text(value.toStation),
-    fromCity: text(value.fromCity),
-    toCity: text(value.toCity),
-    trainNumber: text(value.trainNumber),
-    operator: text(value.operator),
-    departureDate: previewDate(value.departureDate),
-    arrivalDate: previewDate(value.arrivalDate),
-    departureTime: text(value.departureTime),
-    arrivalTime: text(value.arrivalTime),
-    uncertain: Array.isArray(value.uncertain)
-      ? (value.uncertain.filter((field) => typeof field === 'string') as Preview['uncertain'])
-      : [],
-    cancelled: value.cancelled === true,
-    otherPassenger: value.otherPassenger === true,
-    include: value.include === true,
-    added: false,
-  }
-}
-
-function parseOcr(value: unknown): StoredOcrRow[] {
-  if (!Array.isArray(value)) return []
-  const out: StoredOcrRow[] = []
-  for (const item of value) {
-    if (!isRecord(item) || typeof item.id !== 'string' || !Array.isArray(item.previews)) continue
-    const previews = item.previews.map(preview).filter((p): p is Preview => p !== null)
-    if (previews.length === 0) continue
-    out.push({
-      id: item.id,
-      fileName: text(item.fileName),
-      fileSize: typeof item.fileSize === 'number' && item.fileSize >= 0 ? item.fileSize : null,
-      previews,
-    })
-  }
-  return out
-}
-
 export function parseDraft(raw: unknown, mode: GroundMode): Draft | null {
   if (!isRecord(raw) || raw.v !== DRAFT_VERSION || !isUuid(raw.journeyId)) return null
   const state = raw.state
@@ -197,7 +172,6 @@ export function parseDraft(raw: unknown, mode: GroundMode): Draft | null {
         ? raw.savedStatus
         : undefined,
     pending,
-    ocr: mode === 'rail' ? parseOcr(raw.ocr) : [],
     state: {
       mode,
       status: state.status,

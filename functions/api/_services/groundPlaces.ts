@@ -44,6 +44,7 @@ interface CatalogPlaceRow {
   latitude: number | null
   longitude: number | null
   timezone: string | null
+  population?: number
   catalog_version: string
 }
 
@@ -69,9 +70,14 @@ export const catalogSql = {
     'SELECT id, name, name_key, country_code, latitude, longitude, timezone FROM ground_manual_places WHERE user_id = ? AND name_key >= ? AND name_key < ? ORDER BY name_key, id LIMIT ?',
   places: (count: number) =>
     `SELECT geoname_id, name, name_ru, name_en, country_code, region, region_ru, latitude, longitude, timezone, catalog_version FROM ground_places WHERE geoname_id IN (${Array(count).fill('?').join(',')})`,
+  resolveByCountry:
+    'SELECT gp.geoname_id, gp.name, gp.name_ru, gp.name_en, gp.country_code, gp.region, gp.region_ru, gp.latitude, gp.longitude, gp.timezone, gp.population, gp.catalog_version FROM ground_place_names gpn JOIN ground_places gp ON gp.geoname_id = gpn.geoname_id WHERE gpn.name_key = ? AND gp.country_code = ? ORDER BY gp.population DESC LIMIT 2',
 } as const
 
-const catalogOption = (row: CatalogPlaceRow): GroundPlaceOption => ({
+const CONFIDENT_POPULATION_MIN = 50_000
+const CONFIDENT_POPULATION_RATIO = 10
+
+const catalogSnapshot = (row: CatalogPlaceRow): GroundPlaceSnapshot => ({
   source: 'geonames',
   id: String(row.geoname_id),
   name: row.name,
@@ -79,11 +85,15 @@ const catalogOption = (row: CatalogPlaceRow): GroundPlaceOption => ({
   nameEn: row.name_en,
   countryCode: row.country_code,
   region: row.region,
-  regionRu: row.region_ru,
   lat: row.latitude,
   lon: row.longitude,
   timezone: row.timezone,
   catalogVersion: row.catalog_version,
+})
+
+const catalogOption = (row: CatalogPlaceRow): GroundPlaceOption => ({
+  ...catalogSnapshot(row),
+  regionRu: row.region_ru,
 })
 
 const manualSnapshot = (row: ManualPlaceRow): GroundPlaceSnapshot => ({
@@ -148,6 +158,48 @@ export async function searchGroundPlaces(
     seen.add(identity)
     out.push(option)
     if (out.length >= limit) break
+  }
+  return out
+}
+
+export function resolveLookupKey(city: string, countryCode: string): string | null {
+  const key = placeNameKey(city)
+  const code = countryCode.trim().toUpperCase()
+  if (Array.from(key).length < 2 || !/^[A-Z]{2}$/.test(code)) return null
+  return `${code}:${key}`
+}
+
+function pickConfidentPlace(rows: readonly CatalogPlaceRow[]): GroundPlaceSnapshot | null {
+  if (rows.length === 0) return null
+  if (rows.length === 1) return catalogSnapshot(rows[0]!)
+  const first = rows[0]!
+  const second = rows[1]!
+  const firstPop = first.population ?? 0
+  const secondPop = second.population ?? 0
+  return firstPop >= CONFIDENT_POPULATION_MIN && firstPop >= secondPop * CONFIDENT_POPULATION_RATIO
+    ? catalogSnapshot(first)
+    : null
+}
+
+export async function resolveCatalogPlaces(
+  db: D1Database,
+  lookups: ReadonlyArray<{ city: string; countryCode: string }>,
+): Promise<Map<string, GroundPlaceSnapshot | null>> {
+  const unique = new Map<string, { key: string; code: string }>()
+  for (const item of lookups) {
+    const id = resolveLookupKey(item.city, item.countryCode)
+    if (!id || unique.has(id)) continue
+    unique.set(id, { key: placeNameKey(item.city), code: item.countryCode.trim().toUpperCase() })
+  }
+  const out = new Map<string, GroundPlaceSnapshot | null>()
+  if (unique.size === 0) return out
+  const entries = [...unique.entries()]
+  const results = await db.batch(
+    entries.map(([, { key, code }]) => db.prepare(catalogSql.resolveByCountry).bind(key, code)),
+  )
+  for (let i = 0; i < entries.length; i += 1) {
+    const rows = (results[i]?.results ?? []) as CatalogPlaceRow[]
+    out.set(entries[i]![0], pickConfidentPlace(rows))
   }
   return out
 }
