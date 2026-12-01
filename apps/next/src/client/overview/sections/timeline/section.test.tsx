@@ -53,3 +53,20 @@ it('brush stages a UTC day range until release and discards the draft when its o
   fireEvent.pointerUp(replacement)
   expect(secondWrite).not.toHaveBeenCalled()
 })
+
+it('restoring the full brush span clears the period so later flights can count', () => {
+  vi.stubGlobal('IntersectionObserver', undefined)
+  const payload = structuredClone(fixture) as OverviewPayload
+  payload.generatedAt = '2020-10-31T00:00:00.000Z'
+  const setPeriod = admit(payload)
+  const filter = { period: { from: '2020-01-01', to: '2020-09-30' } }
+  context.current.filter = filter
+  context.current.scope = computeOverview(payload, filter)
+  render(<TimelineContent span="full" />)
+
+  const end = screen.getByRole('slider', { name: 'Range end' })
+  fireEvent.change(end, { target: { value: dayToEpoch('2020-10-31') } })
+  fireEvent.pointerUp(end)
+
+  expect(setPeriod).toHaveBeenCalledExactlyOnceWith(null)
+})

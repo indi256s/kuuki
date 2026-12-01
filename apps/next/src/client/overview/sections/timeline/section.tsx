@@ -110,7 +110,10 @@ export function TimelineContent({ span }: { span: Span }) {
     valueKey === 'km' && total > 0 && !reference ? landmarkSentence(locale, total) : null
   const lapKey = crossings.length > 0 ? copy(locale, 'Equator laps', 'Круги вокруг экватора') : null
   const setRange = (next: { from: string; to: string } | null) => {
-    if (isCurrent()) actions.setPeriod(next)
+    if (!isCurrent()) return
+    const days = next && periodDays(next)
+    const fullRange = days?.from === boundsDays.from && days.to === boundsDays.to
+    actions.setPeriod(fullRange ? null : next)
   }
   const pickLine = (date: string) =>
     series.dailyAvailable ? pickDay(date) : pickMonth(date.slice(0, 7))

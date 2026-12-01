@@ -11,6 +11,39 @@ async function freshAccount(page: Page, origin: string) {
   await claimUsername(page, origin)
 }
 
+test('Overview counts a new flight beyond a previously saved date range', async ({
+  page,
+  baseURL,
+}) => {
+  await freshAccount(page, baseURL!)
+  const csrf = (await page.context().cookies()).find((cookie) => cookie.name === 'kuuki_csrf')!
+  const headers = { Origin: baseURL!, 'X-CSRF-Token': decodeURIComponent(csrf.value) }
+  const previousFlight = await page.request.post('/api/flights', {
+    headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
+    data: { date: '2025-05-10', origin: 'BOS', destination: 'JFK' },
+  })
+  expect(previousFlight.status()).toBe(201)
+  const prefs = await (await page.request.get('/api/me/overview/prefs')).json()
+  const saved = await page.request.put('/api/me/overview/prefs', {
+    headers,
+    data: { ...prefs, filter: { period: { from: '2025-05-01', to: '2025-05-31' } } },
+  })
+  expect(saved.status()).toBe(200)
+
+  await page.goto('/overview')
+  const flights = page.getByLabel('Flights', { exact: true })
+  await expect(flights).toHaveText('1')
+  const tabs = page.getByRole('navigation', { name: 'Tabs' })
+  await tabs.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Flight by hand', exact: true }).click()
+  await fillManualFlight(page)
+  await page.getByRole('button', { name: 'Save flight' }).click()
+  await page.waitForURL('**/overview')
+
+  await expect(flights).toHaveText('2')
+  await expect(page.getByRole('button', { name: 'Period: All time' })).toBeVisible()
+})
+
 test('manual capture retries the original uncertain save, then edits and deletes the flight', async ({
   page,
   baseURL,

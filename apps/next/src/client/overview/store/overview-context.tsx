@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react'
 import { api, getAuthGeneration } from '@kuuki/client/apiClient'
+import { persistentOverviewFilter } from '@kuuki/shared/overview/filter'
 import type { FacetKey, OverviewFilter, OverviewPayload } from '@kuuki/shared/overview/model'
 import type { OverviewPrefs } from '@kuuki/shared/overview/prefs'
 import type { Locale } from '../../../lib/format'
@@ -42,7 +43,7 @@ const savePrefs: Saver = (prefs, signal) =>
     '/api/me/overview/prefs',
     {
       version: prefs.version,
-      filter: prefs.filter,
+      filter: persistentOverviewFilter(prefs.filter),
       layout: prefs.layout,
       replayPaused: prefs.replayPaused,
     },

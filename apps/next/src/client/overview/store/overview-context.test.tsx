@@ -346,8 +346,13 @@ it('default saver uses the existing API transport with an abortable private oper
   vi.useFakeTimers()
   auth.put.mockImplementation(async (_path, prefs) => prefs)
   mount()
-  act(() => current.actions.add('airlines', 'TK'))
+  const period = { from: '2020-01-01', to: '2020-06-30' }
+  act(() => {
+    current.actions.add('airlines', 'TK')
+    current.actions.setPeriod(period)
+  })
   await advance()
+  expect(current.filter).toEqual({ airlines: ['TK'], period })
   expect(api.put).toHaveBeenCalledWith(
     '/api/me/overview/prefs',
     expect.objectContaining({ filter: { airlines: ['TK'] } }),
