@@ -1,0 +1,219 @@
+.jd-journey[data-sky] {
+  --jd-sky-base: var(--surface);
+  --jd-sky-night: 0.035;
+  --jd-sky-dusk: 6%;
+  position: relative;
+  isolation: isolate;
+  grid-template-rows: auto minmax(12.5rem, auto) auto;
+  padding-block: var(--space-6) var(--space-5);
+}
+.ui-sheet .jd-journey[data-sky] {
+  --jd-sky-base: var(--surface-floating);
+}
+:root[data-theme='dark'] .jd-journey[data-sky] {
+  --jd-sky-night: 0.13;
+  --jd-sky-dusk: 18%;
+}
+.jd-journey[data-sky] .jd-when {
+  padding-inline-end: var(--space-6);
+}
+.jd-journey[data-sky] :is(.jd-when, .jd-where, .jd-span) {
+  text-shadow:
+    0 0 2px var(--jd-sky-base),
+    0 0 5px var(--jd-sky-base);
+}
+.jd-journey[data-sky] .jd-span {
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    translate var(--dur-fast) var(--ease-out);
+}
+.jd-journey:has(> .jd-sky[data-drawn]) :is(.jd-line, .jd-dot) {
+  visibility: hidden;
+}
+.jd-journey:has(> .jd-sky[data-span='up']) .jd-span {
+  translate: 0 -26px;
+}
+.jd-journey:has(> .jd-sky[data-span='down']) .jd-span {
+  translate: 0 26px;
+}
+.jd-journey:has(> .jd-sky:is([data-live], [data-span='hide'])) .jd-span {
+  opacity: 0;
+}
+
+.jd-sky {
+  --jd-sky-paper: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--jd-sky-base), var(--accent) calc(var(--jd-sky-warm, 0) * 7%)),
+    #000 calc(var(--jd-sky-dark, 0) * var(--jd-sky-dusk))
+  );
+  --jd-sky-land: color-mix(in oklab, var(--jd-sky-paper) 86%, var(--text));
+  position: absolute;
+  inset: calc(var(--space-2) * -1) calc(var(--sheet-inline, var(--space-6)) * -1)
+    calc(var(--space-6) * -1);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.jd-sky-ground,
+.jd-sky-map,
+.jd-sky-shade,
+.jd-sky-flight {
+  position: absolute;
+  inset: 0;
+}
+.jd-sky-ground {
+  z-index: -1;
+  overflow: clip;
+  mask-image: linear-gradient(
+    transparent 4px,
+    #000 52px,
+    #000 calc(100% - 76px),
+    transparent calc(100% - 6px)
+  );
+}
+.jd-sky-flight {
+  z-index: 1;
+}
+.jd-sky-globe {
+  fill: color-mix(in oklab, var(--jd-sky-paper) 95%, var(--text));
+  stroke: var(--hairline);
+}
+.jd-sky-land {
+  fill: var(--jd-sky-land);
+  stroke: var(--jd-sky-paper);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.jd-sky-seam {
+  fill: none;
+  stroke: var(--jd-sky-land);
+  stroke-width: 1.6;
+}
+.jd-sky-nights {
+  position: absolute;
+  inset: -16px;
+  inline-size: calc(100% + 32px);
+  block-size: calc(100% + 32px);
+  filter: blur(6px);
+}
+.jd-sky-night {
+  fill: #000;
+  opacity: var(--jd-sky-night);
+}
+
+.jd-sky-ahead,
+.jd-sky-done,
+.jd-sky-tick {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.jd-sky-ahead:not([data-static]) {
+  opacity: 0.32;
+}
+.jd-sky-from {
+  fill: var(--jd-sky-paper);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.jd-sky-to {
+  fill: var(--accent);
+}
+.jd-sky-flight text {
+  fill: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  paint-order: stroke;
+  stroke: color-mix(in oklab, var(--jd-sky-paper) 72%, transparent);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font-variant-numeric: tabular-nums;
+}
+.jd-sky-north path {
+  fill: var(--text-muted);
+}
+.jd-sky-north text {
+  font-size: 0.6875rem;
+  text-anchor: middle;
+}
+.jd-sky-flight .jd-sky-word {
+  fill: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.jd-sky-flight .jd-sky-clocks {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+.jd-sky-notes,
+.jd-sky-live,
+.jd-sky-tick[data-under] {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.jd-sky[data-live] .jd-sky-notes,
+.jd-sky:not([data-live]) :is(.jd-sky-live, .jd-sky-tick[data-under]) {
+  opacity: 0;
+}
+
+.jd-sky-hit,
+.jd-sky-grip {
+  fill: transparent;
+  pointer-events: all;
+  cursor: grab;
+}
+.jd-sky-grip {
+  touch-action: none;
+}
+.jd-sky[data-held] :is(.jd-sky-hit, .jd-sky-grip) {
+  cursor: grabbing;
+}
+.jd-sky-plane {
+  outline: none;
+}
+.jd-sky-ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  opacity: 0;
+}
+.jd-sky-plane:focus-visible .jd-sky-ring {
+  opacity: 1;
+}
+.jd-sky-sun {
+  fill: var(--accent);
+  stroke: var(--jd-sky-paper);
+  stroke-width: 2;
+}
+.jd-sky-disc {
+  fill: var(--jd-sky-paper);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.jd-sky-glyph {
+  fill: var(--accent);
+}
+.jd-sky-body {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.jd-sky[data-held] .jd-sky-body {
+  transform: scale(1.14);
+}
+
+.jd-sky-line {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  color: var(--text-muted);
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jd-journey[data-sky] .jd-span,
+  .jd-sky-notes,
+  .jd-sky-live,
+  .jd-sky-tick[data-under],
+  .jd-sky-body {
+    transition: none;
+  }
+}

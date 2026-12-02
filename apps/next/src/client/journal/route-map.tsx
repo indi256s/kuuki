@@ -16,15 +16,21 @@ const fade = {
   '--jr-map-fade-to': `${MAP_FADE.to * 100}%`,
 } as CSSProperties
 
-let land: Promise<Land> | undefined
+const LAND = {
+  world: '/maps/countries-110m-2.0.2-r2.geojson',
+  close: '/maps/land-50m-2.0.2-r1.geojson',
+} as const
+type LandDetail = keyof typeof LAND
 
-const loadLand = () =>
-  (land ??= fetch('/maps/countries-110m-2.0.2-r2.geojson', { cache: 'force-cache' })
+const lands: Partial<Record<LandDetail, Promise<Land>>> = {}
+
+export const loadLand = (detail: LandDetail = 'world'): Promise<Land> =>
+  (lands[detail] ??= fetch(LAND[detail], { cache: 'force-cache' })
     .then((response): Promise<unknown> => (response.ok ? response.json() : Promise.reject()))
     .then(prepareLand)
     .catch(() => {
-      window.addEventListener('online', () => (land = undefined), { once: true })
-      return []
+      window.addEventListener('online', () => (lands[detail] = undefined), { once: true })
+      return detail === 'close' ? loadLand('world') : []
     }))
 
 export function RouteMap({ from, to }: { from: LatLon; to: LatLon }) {

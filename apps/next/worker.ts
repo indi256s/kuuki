@@ -13,6 +13,7 @@ const authRoute = '/api/auth/activation/complete'
 const cachedMapAssets = new Set([
   '/maps/countries-110m-2.0.2-r2.geojson',
   '/maps/country-centers-110m-2.0.2-r2.json',
+  '/maps/land-50m-2.0.2-r1.geojson',
   '/maps/world-outline-110m-2.0.2.svg',
   '/maps/world-outline-110m-2.0.2-r2-light.svg',
   '/maps/world-outline-110m-2.0.2-r2-dark.svg',

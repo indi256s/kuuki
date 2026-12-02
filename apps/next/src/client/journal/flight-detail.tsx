@@ -25,6 +25,8 @@ import { Combobox, type Choice } from '../ui/combobox'
 import { Field } from '../ui/field'
 import { arrivalOrdinal } from './arrivals'
 import type { Changes, Drafts, EditableField, EditOutcome, FieldErrors } from './flight-edits'
+import { flightSky } from './flight-sky'
+import { FlightSky, SkyLine } from './flight-sky-figure'
 import { flightCode, type JournalFlight, type JournalPayload } from './model'
 import './flight-detail.css'
 
@@ -293,6 +295,12 @@ function JourneyReading({ flight, payload, locale, t, onOpenFlight }: ReadingPro
     ? formatDuration(locale, flight.duration_minutes!)
     : null
   const history = arrivalOrdinal(payload, flight)
+  const fromAt = refs.airports[flight.origin]?.at,
+    toAt = refs.airports[flight.destination]?.at
+  const sky = useMemo(
+    () => flightSky(fromAt, toAt, flight.departure_utc, flight.arrival_utc),
+    [fromAt, toAt, flight.departure_utc, flight.arrival_utc],
+  )
 
   const airlineName = flight.airline_iata
     ? (refs.airlines[flight.airline_iata]?.name ?? null)
@@ -370,7 +378,11 @@ function JourneyReading({ flight, payload, locale, t, onOpenFlight }: ReadingPro
 
   return (
     <>
-      <div className="jd-journey" data-times={departure || arrival ? undefined : 'none'}>
+      <div
+        className="jd-journey"
+        data-times={departure || arrival ? undefined : 'none'}
+        data-sky={sky ? '' : undefined}
+      >
         {stop('departure', origin, flight.origin, departure, null)}
         <span className="jd-line" aria-hidden="true" />
         <p className="jd-span">
@@ -382,7 +394,19 @@ function JourneyReading({ flight, payload, locale, t, onOpenFlight }: ReadingPro
           )}
         </p>
         {stop('arrival', destination, flight.destination, arrival, arrivalDay)}
+        {sky && (
+          <FlightSky
+            sky={sky}
+            flightId={flight.id}
+            locale={locale}
+            fromCode={flight.origin}
+            toCode={flight.destination}
+            fromZone={flight.origin_tz}
+            toZone={flight.dest_tz}
+          />
+        )}
       </div>
+      {sky && flight.lifecycle_state === 'logged' && <SkyLine sky={sky} locale={locale} />}
       {(airlineName || code || flight.airline_iata || distance || flight.aircraft_icao) && (
         <dl className="jd-facts" aria-label={t.facts}>
           {(airlineName || code || flight.airline_iata) && (

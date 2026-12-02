@@ -643,6 +643,17 @@ Normal, then Sarcastic; each EN / RU.
 - Normal: All sections are open. / Все разделы открыты.
 - Sarcastic: Every section unlocked. Only more flights left to earn. / Все разделы открыты. Дальше — только новые перелёты.
 
+## Flight detail: the sun line
+
+One line under the flight scrub figure, logged flights only. Facts come from the computed sun: `{before}`, `{after}` and `{dark}` are formatted durations, `{side}` is " on your left/right" (RU « по левому/правому борту») and is empty unless the sun was 35°–145° off the nose. Stored times may be gate, runway or scheduled, so the lines say departure and arrival (RU «вылет», «прилёт»), never take-off or landing. Taken: the sun as a shift worker, the window shade, "officially".
+
+- **Sunset in flight**: The sun clocked out{side}, {before} before you did. / Солнце закончило смену{side} за {before} до прилёта.
+- **Sunrise in flight**: The sun reported for duty {after} after departure{, side}. / Солнце вышло на смену через {after} после вылета{, side}.
+- **Overnight** (sunset, then sunrise): {dark} without the sun. It turned up again{side} with {before} to go. / Без солнца: {dark}. Оно вернулось{side} за {before} до прилёта.
+- **Sunrise, then sunset**: Sunrise and sunset from the same seat. A full shift. / Рассвет и закат с одного места. Полная смена.
+- **Daylight throughout**: Daylight the whole way. The window shade had work to do. / Светло от вылета до прилёта. Шторке иллюминатора нашлась работа.
+- **Dark throughout** (sun at least 6° under the horizon): Dark the whole way. Nothing to see, officially. / Темно от вылета до прилёта. Осмотр окрестностей не проводился.
+
 ## Profile insights
 
 Witty line under a factual figure.

@@ -619,6 +619,7 @@ async function main() {
           '/maps/world-outline-110m-2.0.2-r2-fine-dark.svg',
           '/maps/country-centers-110m-2.0.2-r2.json',
           '/maps/countries-110m-2.0.2-r2.geojson',
+          '/maps/land-50m-2.0.2-r1.geojson',
           '/maps/maplibre-6.13.0/maplibre-gl.css',
           '/maps/maplibre-6.13.0/maplibre-gl-worker.mjs',
         ],
