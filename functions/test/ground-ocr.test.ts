@@ -345,6 +345,68 @@ it('dates a yearless leg on or after the printed purchase date, rolling into the
   expect(candidates.map((c) => c.departureDate)).toEqual(['2026-12-23', '2027-01-05'])
 })
 
+it('dates a yearless overnight arrival on or after its departure', async () => {
+  provider.generateContent.mockResolvedValue({
+    text: JSON.stringify({
+      readable: true,
+      purchase_year: 2026,
+      purchase_month: 1,
+      purchase_day: 1,
+      trains: [row({ departure_month: 12, departure_day: 31, arrival_month: 1, arrival_day: 1 })],
+    }),
+  })
+  const { candidates } = (await (await post({ content: PNG }, 'u-overnight')).json()) as {
+    candidates: Array<{ departureDate: unknown; arrivalDate: unknown }>
+  }
+  expect(candidates[0]).toMatchObject({ departureDate: '2026-12-31', arrivalDate: '2027-01-01' })
+})
+
+it('keeps a direct train whose times differ from a same-day connection', async () => {
+  const day = { departure_month: 11, departure_day: 23 }
+  reply([
+    row({ ...day, from_station: 'Leeds', to_station: 'Durham', departure_time: '16:00' }),
+    row({ ...day, from_station: 'Leeds', to_station: 'York', departure_time: '08:00' }),
+    row({ ...day, from_station: 'York', to_station: 'Durham', departure_time: '09:00' }),
+  ])
+  const { candidates } = (await (await post({ content: PNG }, 'u-direct')).json()) as {
+    candidates: unknown[]
+  }
+  expect(candidates).toHaveLength(3)
+})
+
+it('keeps a combined row when its connecting legs are cancelled', async () => {
+  const day = { departure_month: 11, departure_day: 23 }
+  reply([
+    row({ ...day, from_station: 'Leeds', to_station: 'Durham' }),
+    row({ ...day, from_station: 'Leeds', to_station: 'York', cancelled: true }),
+    row({ ...day, from_station: 'York', to_station: 'Durham', cancelled: true }),
+  ])
+  const { candidates } = (await (await post({ content: PNG }, 'u-cancelled')).json()) as {
+    candidates: unknown[]
+  }
+  expect(candidates).toHaveLength(3)
+})
+
+it('bounds the connection search on a dense document and keeps the unresolved row', async () => {
+  const day = { departure_month: 11, departure_day: 23 }
+  reply([
+    row({ ...day, from_station: 'Leeds', to_station: 'Durham' }),
+    ...Array.from({ length: 99 }, (_, i) =>
+      row({
+        ...day,
+        from_station: `Leeds ${i}`,
+        from_city: 'Leeds',
+        to_station: `Leeds East ${i}`,
+        to_city: 'Leeds',
+      }),
+    ),
+  ])
+  const { candidates } = (await (await post({ content: PNG }, 'u-dense')).json()) as {
+    candidates: unknown[]
+  }
+  expect(candidates).toHaveLength(100)
+})
+
 it('drops passenger, booking, payment and barcode data even when the model returns it', async () => {
   reply([
     row({

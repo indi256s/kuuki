@@ -239,32 +239,27 @@ interface ParsedRow {
   toCountry: string | null
 }
 
-function mapDates(
-  rows: ParsedRow[],
-  resolve: (date: RailTicketDate, uncertain: boolean) => RailTicketDate,
-): void {
-  for (const { candidate } of rows) {
-    candidate.departureDate = resolve(
-      candidate.departureDate,
-      candidate.uncertain.includes('departureDate'),
-    )
-    candidate.arrivalDate = resolve(
-      candidate.arrivalDate,
-      candidate.uncertain.includes('arrivalDate'),
-    )
-  }
-}
-
 function fillYearsFromPurchase(rows: ParsedRow[], purchase: RailTicketDate): void {
   if (typeof purchase !== 'string') return
-  const year = Number(purchase.slice(0, 4))
-  const bought = purchase.slice(5)
-  mapDates(rows, (date, uncertain) => {
+  const onOrAfter = (date: RailTicketDate, uncertain: boolean, floor: string): RailTicketDate => {
     if (uncertain || !date || typeof date === 'string') return date
     const key = monthDay(date)
-    const iso = `${key >= bought ? year : year + 1}-${key}`
+    const year = Number(floor.slice(0, 4))
+    const iso = `${key >= floor.slice(5) ? year : year + 1}-${key}`
     return isIsoDate(iso) ? iso : date
-  })
+  }
+  for (const { candidate } of rows) {
+    const unsure = candidate.uncertain.includes('departureDate')
+    const departure = onOrAfter(candidate.departureDate, unsure, purchase)
+    const floor =
+      typeof departure === 'string' && !unsure && departure > purchase ? departure : purchase
+    candidate.departureDate = departure
+    candidate.arrivalDate = onOrAfter(
+      candidate.arrivalDate,
+      candidate.uncertain.includes('arrivalDate'),
+      floor,
+    )
+  }
 }
 
 function fillSameDocumentYears(rows: ParsedRow[]): void {
@@ -283,14 +278,24 @@ function fillSameDocumentYears(rows: ParsedRow[]): void {
     record(candidate.departureDate, candidate.uncertain.includes('departureDate'))
     record(candidate.arrivalDate, candidate.uncertain.includes('arrivalDate'))
   }
-  mapDates(rows, (date, uncertain) => {
+  const resolve = (date: RailTicketDate, uncertain: boolean): RailTicketDate => {
     if (uncertain || !date || typeof date === 'string') return date
     const key = monthDay(date)
     const years = yearsByMonthDay.get(key)
     if (!years || years.size !== 1) return date
     const iso = `${[...years][0]}-${key}`
     return isIsoDate(iso) ? iso : date
-  })
+  }
+  for (const { candidate } of rows) {
+    candidate.departureDate = resolve(
+      candidate.departureDate,
+      candidate.uncertain.includes('departureDate'),
+    )
+    candidate.arrivalDate = resolve(
+      candidate.arrivalDate,
+      candidate.uncertain.includes('arrivalDate'),
+    )
+  }
 }
 
 const foldEndpoint = (value: string | null) =>
@@ -314,43 +319,66 @@ function datesMatch(a: RailTicketDate, b: RailTicketDate): boolean {
   return ta === tb
 }
 
+const timesMatch = (a: string | null, b: string | null): boolean => !a || !b || a === b
+
+const SUMMARY_MAX_LEGS = 5
+const SUMMARY_SEARCH_STEPS = 20000
+
 function isConnectionSummary(
   summary: RailTicketCandidate,
   others: readonly RailTicketCandidate[],
+  budget: { steps: number },
 ): boolean {
   if (summary.trainNumber) return false
   const start = endpointTokens(summary.fromStation, summary.fromCity)
   const end = endpointTokens(summary.toStation, summary.toCity)
   if (start.length === 0 || end.length === 0 || shareEndpoint(start, end)) return false
-  const matching = others
-    .filter((other) => other !== summary && datesMatch(summary.departureDate, other.departureDate))
+  const hops = others
+    .filter(
+      (leg) =>
+        leg !== summary &&
+        !!leg.cancelled === !!summary.cancelled &&
+        !!leg.otherPassenger === !!summary.otherPassenger &&
+        datesMatch(summary.departureDate, leg.departureDate),
+    )
     .map((leg) => ({
+      leg,
       from: endpointTokens(leg.fromStation, leg.fromCity),
       to: endpointTokens(leg.toStation, leg.toCity),
     }))
-  if (matching.length < 2) return false
-  const visited = new Set<number>()
-  const dfs = (current: readonly string[], depth: number): boolean => {
-    if (depth >= 2 && shareEndpoint(current, end)) return true
-    if (depth >= 5) return false
-    for (let i = 0; i < matching.length; i += 1) {
-      if (visited.has(i)) continue
-      const { from: legFrom, to: legTo } = matching[i]!
-      if (legFrom.length === 0 || legTo.length === 0) continue
-      if (!shareEndpoint(current, legFrom)) continue
-      visited.add(i)
-      if (dfs(legTo, depth + 1)) return true
-      visited.delete(i)
+    .filter((hop) => hop.from.length > 0 && hop.to.length > 0)
+  if (hops.length < 2) return false
+  const used = new Set<number>()
+  const search = (current: readonly string[], depth: number): boolean => {
+    if (depth >= SUMMARY_MAX_LEGS) return false
+    for (let i = 0; i < hops.length; i += 1) {
+      if (used.has(i)) continue
+      const { leg, from, to } = hops[i]!
+      if (!shareEndpoint(current, from)) continue
+      if (depth === 0 && !timesMatch(summary.departureTime, leg.departureTime)) continue
+      budget.steps -= 1
+      if (budget.steps < 0) return false
+      if (
+        depth >= 1 &&
+        shareEndpoint(to, end) &&
+        timesMatch(summary.arrivalTime, leg.arrivalTime) &&
+        datesMatch(summary.arrivalDate, leg.arrivalDate)
+      )
+        return true
+      used.add(i)
+      if (search(to, depth + 1)) return true
+      used.delete(i)
     }
     return false
   }
-  return dfs(start, 0)
+  return search(start, 0)
 }
 
 function dropConnectionSummaries(rows: ParsedRow[]): ParsedRow[] {
   if (rows.length < 3) return rows
   const all = rows.map((row) => row.candidate)
-  return rows.filter((row) => !isConnectionSummary(row.candidate, all))
+  const budget = { steps: SUMMARY_SEARCH_STEPS }
+  return rows.filter((row) => !isConnectionSummary(row.candidate, all, budget))
 }
 
 function parseRailResponse(parsed: unknown): {
