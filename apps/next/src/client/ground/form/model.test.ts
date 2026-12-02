@@ -92,6 +92,20 @@ describe('schedule duration echo', () => {
   })
 })
 
+describe('rail journey dates', () => {
+  it('takes blank journey dates from the earliest and latest leg dates, never over typed ones', () => {
+    const state = railState()
+    state.legs = [
+      { ...state.legs[0], departureDate: '2026-11-23' },
+      { ...emptyLeg(place('2', 'TR')), to: place('3', 'GE'), departureDate: '2026-11-21' },
+    ]
+    Object.assign(state, chooseNone(state, true))
+    expect(toJourneyInput(state)).toMatchObject({ startDate: '2026-11-21', endDate: '2026-11-23' })
+    state.startDate = '2026-11-20'
+    expect(toJourneyInput(state)).toMatchObject({ startDate: '2026-11-20', endDate: null })
+  })
+})
+
 describe('countries answer', () => {
   const target = { journeyId: '00000000-0000-4000-8000-0000000000bb' }
 

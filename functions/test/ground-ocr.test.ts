@@ -326,6 +326,25 @@ it('keeps a date without a printed year partial and never invents a year', async
   expect(candidates[0].uncertain).toEqual(['arrivalDate'])
 })
 
+it('dates a yearless leg on or after the printed purchase date, rolling into the next year', async () => {
+  provider.generateContent.mockResolvedValue({
+    text: JSON.stringify({
+      readable: true,
+      purchase_year: 2026,
+      purchase_month: 12,
+      purchase_day: 20,
+      trains: [
+        row({ departure_month: 12, departure_day: 23 }),
+        row({ from_station: 'York', departure_month: 1, departure_day: 5 }),
+      ],
+    }),
+  })
+  const { candidates } = (await (await post({ content: PNG }, 'u-bought')).json()) as {
+    candidates: Array<{ departureDate: unknown }>
+  }
+  expect(candidates.map((c) => c.departureDate)).toEqual(['2026-12-23', '2027-01-05'])
+})
+
 it('drops passenger, booking, payment and barcode data even when the model returns it', async () => {
   reply([
     row({

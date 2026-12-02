@@ -348,7 +348,7 @@ export function toJourneyInput(state: FormState): GroundJourneyInput | null {
       if (!leg.from || !leg.to) return null
       legs.push(toLegInput(leg, leg.from, leg.to))
     }
-    return { ...fields, mode: 'rail', legs }
+    return { ...fields, ...legSpan(fields, legs), mode: 'rail', legs }
   }
   const points: RoadPointInput[] = []
   for (const point of state.points) {
@@ -356,6 +356,18 @@ export function toJourneyInput(state: FormState): GroundJourneyInput | null {
     points.push(toPointInput(point, point.place))
   }
   return { ...fields, mode: 'road', points }
+}
+
+function legSpan(
+  fields: { startDate: string | null; endDate: string | null },
+  legs: RailLegInput[],
+): { startDate: string | null; endDate: string | null } {
+  if (fields.startDate || fields.endDate) return fields
+  const dates = legs
+    .flatMap((leg) => [leg.departureDate, leg.arrivalDate])
+    .filter((date): date is string => date !== null && isIsoDate(date))
+    .sort()
+  return { startDate: dates[0] ?? null, endDate: dates.at(-1) ?? null }
 }
 
 export interface Target {

@@ -79,6 +79,7 @@ Return one entry per train journey leg, in document order.
 - from_city, to_city: the city or town served by the boarding and alighting station, as printed or derived from the station name (for example "Manchester Victoria" → "Manchester", "London Paddington" or "London Terminals" → "London", "Wien Hbf" → "Wien"). Use "" when unknown.
 - from_country, to_country: ISO 3166-1 alpha-2 country code for the boarding and alighting station (for example "GB", "DE", "AT"). Use "" when unknown.
 - departure_year, departure_month, departure_day, arrival_year, arrival_month, arrival_day: the printed date parts as integers. Use 0 for any part that is not printed. The year is nonzero when a four-digit year is written for that leg or printed elsewhere on the same ticket for the same day and month (for example, a header "VALID FROM 23 Nov 2026" with an itinerary line "23 November"). Never invent a year from today's date, from the weekday, or from general knowledge when no four-digit year is printed for that date.
+- purchase_year, purchase_month, purchase_day (top level, once per document): the date the ticket was bought or issued, as printed ("Purchased on 20 November 2026", "Issued", "Booking date"). Use 0 for any part that is not printed.
 - departure_time, arrival_time: local time printed for each station, 24-hour HH:MM ("8:30 PM" → "20:30"). Use "" when absent. Boarding or check-in time, platform and seat are not journey times. Never estimate a time.
 - train_number: the train number or service name as printed, for example "ICE 573". Use "" when absent.
 - operator: the rail operator as printed. Use "" when absent.
@@ -101,6 +102,9 @@ export const RAIL_RESPONSE_SCHEMA = {
       type: Type.BOOLEAN,
       description: 'false only when the document cannot be read at all',
     },
+    purchase_year: int('Four-digit year the ticket was bought or issued, as printed, or 0'),
+    purchase_month: int('Month 1-12 the ticket was bought or issued, as printed, or 0'),
+    purchase_day: int('Day of month the ticket was bought or issued, as printed, or 0'),
     trains: {
       type: Type.ARRAY,
       items: {
@@ -164,8 +168,8 @@ export const RAIL_RESPONSE_SCHEMA = {
       },
     },
   },
-  propertyOrdering: ['readable', 'trains'],
-  required: ['readable', 'trains'],
+  propertyOrdering: ['readable', 'purchase_year', 'purchase_month', 'purchase_day', 'trains'],
+  required: ['readable', 'purchase_year', 'purchase_month', 'purchase_day', 'trains'],
 }
 
 const FIELD_NAMES: Record<string, RailCandidateField> = {
@@ -232,6 +236,28 @@ interface ParsedRow {
   candidate: RailTicketCandidate
   fromCountry: string | null
   toCountry: string | null
+}
+
+function fillYearsFromPurchase(rows: ParsedRow[], purchase: RailTicketDate): void {
+  if (typeof purchase !== 'string') return
+  const year = Number(purchase.slice(0, 4))
+  const bought = purchase.slice(5)
+  const resolve = (date: RailTicketDate, uncertain: boolean): RailTicketDate => {
+    if (uncertain || !date || typeof date === 'string') return date
+    const key = `${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`
+    const iso = `${key >= bought ? year : year + 1}-${key}`
+    return isIsoDate(iso) ? iso : date
+  }
+  for (const { candidate } of rows) {
+    candidate.departureDate = resolve(
+      candidate.departureDate,
+      candidate.uncertain.includes('departureDate'),
+    )
+    candidate.arrivalDate = resolve(
+      candidate.arrivalDate,
+      candidate.uncertain.includes('arrivalDate'),
+    )
+  }
 }
 
 function fillSameDocumentYears(rows: ParsedRow[]): void {
@@ -344,6 +370,8 @@ function parseRailResponse(parsed: unknown): {
   )
     throw new ProviderResponseError('Invalid AI response shape')
   const { trains, readable } = parsed as { trains: unknown[]; readable?: unknown }
+  const envelope = parsed as Record<string, unknown>
+  const purchase = railDate(envelope.purchase_year, envelope.purchase_month, envelope.purchase_day)
   if (readable === false && trains.length === 0)
     throw new HttpError(422, 'The file could not be read', 'UNREADABLE_FILE')
 
@@ -416,6 +444,7 @@ function parseRailResponse(parsed: unknown): {
     throw new HttpError(422, 'No train journeys were found in this file', 'NO_TRAINS_FOUND')
   }
   fillSameDocumentYears(parsedRows)
+  fillYearsFromPurchase(parsedRows, purchase.date)
   const kept = dropConnectionSummaries(parsedRows)
   return {
     rows: kept,
