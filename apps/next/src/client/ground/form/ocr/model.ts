@@ -1,6 +1,10 @@
 import { GROUND_LIMITS, isIsoDate, placeKey } from '@kuuki/shared/groundTravel'
 import { IMPORT_MAX_FILE_BYTES } from '@kuuki/shared/constants'
-import type { RailPartialDate, RailTicketCandidate } from '@kuuki/shared/railTicketOcr'
+import {
+  monthDay,
+  type RailPartialDate,
+  type RailTicketCandidate,
+} from '@kuuki/shared/railTicketOcr'
 import { emptyLeg, isBlankLeg, newId, type LegDraft } from '../model'
 
 export const OCR_MAX_FILES = 10
@@ -32,7 +36,7 @@ export function precheckFile(file: {
 export function resolvePartialYear(partial: RailPartialDate, yearText: string): string {
   const year = yearText.trim()
   if (!/^\d{4}$/.test(year)) return ''
-  const iso = `${year}-${String(partial.month).padStart(2, '0')}-${String(partial.day).padStart(2, '0')}`
+  const iso = `${year}-${monthDay(partial)}`
   return isIsoDate(iso) ? iso : ''
 }
 
@@ -78,8 +82,7 @@ function endpointKey(place: LegDraft['from'], station: string, city: string | un
 function dateKey(value: string, partial: RailPartialDate | undefined): string {
   const iso = norm(value)
   if (iso) return iso
-  if (partial)
-    return `--${String(partial.month).padStart(2, '0')}-${String(partial.day).padStart(2, '0')}`
+  if (partial) return `--${monthDay(partial)}`
   return ''
 }
 
@@ -208,8 +211,6 @@ export const isSettled = (status: RowStatus): boolean =>
   status !== 'waiting' && status !== 'reading'
 export const isProblemStatus = (status: RowStatus): boolean =>
   isSettled(status) && status !== 'done'
-export const isRefused = (status: RowStatus): boolean =>
-  status === 'too-large' || status === 'unsupported'
 export const canRetry = (status: RowStatus): boolean =>
   status === 'failed' || status === 'rate-limited' || status === 'stopped'
 

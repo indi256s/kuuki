@@ -1,4 +1,5 @@
 import {
+  clamp,
   nightPath,
   progressAt,
   railOffset,
@@ -28,7 +29,7 @@ export type ScrubOptions = {
 
 export const INTRO_MS = 1100
 
-const DEPRESSIONS = [0, 3, 6, 9, 12]
+export const DEPRESSIONS = [0, 3, 6, 9, 12]
 const GRAB = 26
 const REST = 0.9995
 const KEY_STEPS: Record<string, number> = {
@@ -40,7 +41,6 @@ const KEY_STEPS: Record<string, number> = {
   PageDown: 30,
 }
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 const smooth = (low: number, high: number, value: number) => {
   const x = clamp((value - low) / (high - low), 0, 1)
   return x * x * (3 - 2 * x)
@@ -173,33 +173,27 @@ export function mountScrub(root: HTMLElement, options: ScrubOptions): () => void
     event.preventDefault()
   }
 
+  const listeners = new AbortController()
+  const { signal } = listeners
   const targets: SVGElement[] = [hit, grip]
   for (const target of targets) {
-    target.addEventListener('pointerdown', down)
-    target.addEventListener('pointermove', move)
-    target.addEventListener('pointerup', up)
-    target.addEventListener('pointercancel', up)
-    target.addEventListener('lostpointercapture', up)
+    target.addEventListener('pointerdown', down, { signal })
+    target.addEventListener('pointermove', move, { signal })
+    target.addEventListener('pointerup', up, { signal })
+    target.addEventListener('pointercancel', up, { signal })
+    target.addEventListener('lostpointercapture', up, { signal })
   }
-  grip.addEventListener('touchstart', keep, { passive: true })
-  plane.addEventListener('keydown', key)
+  grip.addEventListener('touchstart', keep, { passive: true, signal })
+  plane.addEventListener('keydown', key, { signal })
 
   t = intro ? 0 : 1
   render()
   if (intro) fly(0, 1, INTRO_MS)
 
   return () => {
-    for (const target of targets) {
-      target.removeEventListener('pointerdown', down)
-      target.removeEventListener('pointermove', move)
-      target.removeEventListener('pointerup', up)
-      target.removeEventListener('pointercancel', up)
-      target.removeEventListener('lostpointercapture', up)
-    }
+    listeners.abort()
     if (grab?.target.hasPointerCapture(grab.id)) grab.target.releasePointerCapture(grab.id)
     grab = null
-    grip.removeEventListener('touchstart', keep)
-    plane.removeEventListener('keydown', key)
     cancelAnimationFrame(frame)
     cancelAnimationFrame(run)
     frame = 0

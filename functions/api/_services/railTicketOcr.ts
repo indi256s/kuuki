@@ -3,6 +3,7 @@ import { isIsoDate, isLocalTime } from '../../../packages/shared/src/groundTrave
 import { IMPORT_MAX_FILE_BYTES } from '../../../packages/shared/src/constants'
 import {
   RAIL_CANDIDATE_FIELDS,
+  monthDay,
   type RailCandidateField,
   type RailFileMime,
   type RailOcrResult,
@@ -238,16 +239,10 @@ interface ParsedRow {
   toCountry: string | null
 }
 
-function fillYearsFromPurchase(rows: ParsedRow[], purchase: RailTicketDate): void {
-  if (typeof purchase !== 'string') return
-  const year = Number(purchase.slice(0, 4))
-  const bought = purchase.slice(5)
-  const resolve = (date: RailTicketDate, uncertain: boolean): RailTicketDate => {
-    if (uncertain || !date || typeof date === 'string') return date
-    const key = `${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`
-    const iso = `${key >= bought ? year : year + 1}-${key}`
-    return isIsoDate(iso) ? iso : date
-  }
+function mapDates(
+  rows: ParsedRow[],
+  resolve: (date: RailTicketDate, uncertain: boolean) => RailTicketDate,
+): void {
   for (const { candidate } of rows) {
     candidate.departureDate = resolve(
       candidate.departureDate,
@@ -258,6 +253,18 @@ function fillYearsFromPurchase(rows: ParsedRow[], purchase: RailTicketDate): voi
       candidate.uncertain.includes('arrivalDate'),
     )
   }
+}
+
+function fillYearsFromPurchase(rows: ParsedRow[], purchase: RailTicketDate): void {
+  if (typeof purchase !== 'string') return
+  const year = Number(purchase.slice(0, 4))
+  const bought = purchase.slice(5)
+  mapDates(rows, (date, uncertain) => {
+    if (uncertain || !date || typeof date === 'string') return date
+    const key = monthDay(date)
+    const iso = `${key >= bought ? year : year + 1}-${key}`
+    return isIsoDate(iso) ? iso : date
+  })
 }
 
 function fillSameDocumentYears(rows: ParsedRow[]): void {
@@ -276,24 +283,14 @@ function fillSameDocumentYears(rows: ParsedRow[]): void {
     record(candidate.departureDate, candidate.uncertain.includes('departureDate'))
     record(candidate.arrivalDate, candidate.uncertain.includes('arrivalDate'))
   }
-  const resolve = (date: RailTicketDate, uncertain: boolean): RailTicketDate => {
+  mapDates(rows, (date, uncertain) => {
     if (uncertain || !date || typeof date === 'string') return date
-    const key = `${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`
+    const key = monthDay(date)
     const years = yearsByMonthDay.get(key)
     if (!years || years.size !== 1) return date
     const iso = `${[...years][0]}-${key}`
     return isIsoDate(iso) ? iso : date
-  }
-  for (const { candidate } of rows) {
-    candidate.departureDate = resolve(
-      candidate.departureDate,
-      candidate.uncertain.includes('departureDate'),
-    )
-    candidate.arrivalDate = resolve(
-      candidate.arrivalDate,
-      candidate.uncertain.includes('arrivalDate'),
-    )
-  }
+  })
 }
 
 const foldEndpoint = (value: string | null) =>
@@ -307,11 +304,7 @@ const shareEndpoint = (a: readonly string[], b: readonly string[]): boolean =>
   a.some((token) => b.includes(token))
 
 const dateToken = (date: RailTicketDate): string =>
-  typeof date === 'string'
-    ? date
-    : date
-      ? `--${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`
-      : ''
+  typeof date === 'string' ? date : date ? `--${monthDay(date)}` : ''
 
 function datesMatch(a: RailTicketDate, b: RailTicketDate): boolean {
   const ta = dateToken(a)
@@ -329,9 +322,12 @@ function isConnectionSummary(
   const start = endpointTokens(summary.fromStation, summary.fromCity)
   const end = endpointTokens(summary.toStation, summary.toCity)
   if (start.length === 0 || end.length === 0 || shareEndpoint(start, end)) return false
-  const matching = others.filter(
-    (other) => other !== summary && datesMatch(summary.departureDate, other.departureDate),
-  )
+  const matching = others
+    .filter((other) => other !== summary && datesMatch(summary.departureDate, other.departureDate))
+    .map((leg) => ({
+      from: endpointTokens(leg.fromStation, leg.fromCity),
+      to: endpointTokens(leg.toStation, leg.toCity),
+    }))
   if (matching.length < 2) return false
   const visited = new Set<number>()
   const dfs = (current: readonly string[], depth: number): boolean => {
@@ -339,9 +335,7 @@ function isConnectionSummary(
     if (depth >= 5) return false
     for (let i = 0; i < matching.length; i += 1) {
       if (visited.has(i)) continue
-      const leg = matching[i]!
-      const legFrom = endpointTokens(leg.fromStation, leg.fromCity)
-      const legTo = endpointTokens(leg.toStation, leg.toCity)
+      const { from: legFrom, to: legTo } = matching[i]!
       if (legFrom.length === 0 || legTo.length === 0) continue
       if (!shareEndpoint(current, legFrom)) continue
       visited.add(i)
@@ -450,11 +444,6 @@ function parseRailResponse(parsed: unknown): {
     rows: kept,
     warnings: dropped ? [{ code: 'ROWS_DROPPED', count: dropped }] : [],
   }
-}
-
-export function normalizeRailResponse(parsed: unknown): RailOcrResult {
-  const { rows, warnings } = parseRailResponse(parsed)
-  return { candidates: rows.map((row) => row.candidate), warnings }
 }
 
 function lookupTextForSide(candidate: RailTicketCandidate, side: 'from' | 'to'): string | null {

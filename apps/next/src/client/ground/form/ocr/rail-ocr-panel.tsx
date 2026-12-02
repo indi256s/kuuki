@@ -13,7 +13,6 @@ import { batchSummaryText, readingProgress, statusText, T } from './copy'
 import {
   canRetry,
   isProblemStatus,
-  isRefused,
   mergeLegsChronologically,
   OCR_ACCEPT,
   prepareCandidates,
@@ -44,7 +43,6 @@ const EXIT = { duration: 0.2, ease: [0.23, 1, 0.32, 1] } as const
 const FADE = { duration: 0.15 } as const
 
 export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Locale }) {
-  const l = locale === 'ru' ? 'ru' : 'en'
   const reduced = useReducedMotion() ?? false
   const [batch, setBatch] = useState<BatchSummary>(EMPTY_BATCH)
   const root = useRef<HTMLElement>(null)
@@ -146,7 +144,7 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
   const statusHead = ocr.busy
     ? readingProgress(locale, Math.min(ocr.settledCount + 1, total), total)
     : summary
-  const statusLine = [statusHead, ocr.cutOff ? T.cutOff[l] : ''].filter(Boolean).join(' · ')
+  const statusLine = [statusHead, ocr.cutOff ? T.cutOff[locale] : ''].filter(Boolean).join(' · ')
   const cardMotion = reduced
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: FADE }
     : {
@@ -157,15 +155,15 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
       }
 
   return (
-    <section ref={root} className="gt-ocr" aria-label={T.heading[l]}>
+    <section ref={root} className="gt-ocr" aria-label={T.heading[locale]}>
       <FileDropzone
         multiple
         paste={false}
         accept={OCR_ACCEPT}
         disabled={api.disabled}
         locale={locale}
-        title={T.title[l]}
-        hint={T.hint[l]}
+        title={T.title[locale]}
+        hint={T.hint[locale]}
         note={null}
         onFilesChange={addFiles}
       />
@@ -178,12 +176,12 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
               </p>
               {ocr.busy ? (
                 <Button variant="ghost" dense onClick={ocr.stop}>
-                  {T.stop[l]}
+                  {T.stop[locale]}
                 </Button>
               ) : (
                 batch.addedIds.length > 0 && (
                   <Button variant="ghost" dense disabled={api.disabled} onClick={undo}>
-                    {T.undo[l]}
+                    {T.undo[locale]}
                   </Button>
                 )
               )}
@@ -204,13 +202,13 @@ export function RailOcrPanel({ api, locale }: { api: RailOcrSlotApi; locale: Loc
         )}
       </AnimatePresence>
       {problems.length > 0 && (
-        <ul className="gt-ocr-problems" aria-label={T.problems[l]}>
+        <ul className="gt-ocr-problems" aria-label={T.problems[locale]}>
           <AnimatePresence mode="popLayout">
             {problems.map((row) => (
               <ProblemRow
                 key={row.id}
                 row={row}
-                locale={l}
+                locale={locale}
                 reduced={reduced}
                 disabled={api.disabled}
                 onRetry={() => ocr.retry(row.id)}
@@ -233,7 +231,7 @@ function ProblemRow({
   onRemove,
 }: {
   row: OcrRow
-  locale: 'en' | 'ru'
+  locale: Locale
   reduced: boolean
   disabled: boolean
   onRetry: () => void
@@ -257,7 +255,7 @@ function ProblemRow({
         </p>
       </div>
       <div className="gt-ocr-problem-actions">
-        {canRetry(row.status) && !isRefused(row.status) && (
+        {canRetry(row.status) && (
           <Button variant="ghost" dense disabled={disabled} onClick={onRetry}>
             {T.retry[locale]}
           </Button>

@@ -23,7 +23,8 @@ import {
   type SkyView,
   type SunSide,
 } from './flight-sky'
-import { INTRO_MS, mountScrub } from './flight-sky-scrub'
+import { AIRLINER_PATH } from '../ui/terminal-signs'
+import { DEPRESSIONS, INTRO_MS, mountScrub } from './flight-sky-scrub'
 import { loadLand } from './route-map'
 import './flight-sky.css'
 
@@ -102,9 +103,6 @@ const copy = {
   },
 } as const
 
-const AIRLINER =
-  'M12 2c1.25 0 2 1.2 2 2.5V9l7.6 5a.9.9 0 0 1 .4.75V17l-8-2.75v3.25l3.25 2.3V22L12 20.75 6.75 22v-2.2L10 17.5v-3.25L2 17v-2.25c0-.3.15-.58.4-.75L10 9V4.5c0-1.3.75-2.5 2-2.5Z'
-const NIGHT_BANDS = 5
 const NIGHT_SPILL = 16
 const MIN_RAIL = 120
 const CLOSE_SCALE = 900
@@ -324,8 +322,8 @@ export function FlightSky({ sky, flightId, locale, fromCode, toCode, fromZone, t
                   viewBox={`${-NIGHT_SPILL} ${-NIGHT_SPILL} ${rail.width + 2 * NIGHT_SPILL} ${rail.height + 2 * NIGHT_SPILL}`}
                   focusable="false"
                 >
-                  {Array.from({ length: NIGHT_BANDS }, (_, band) => (
-                    <path key={band} className="jd-sky-night" />
+                  {DEPRESSIONS.map((depression) => (
+                    <path key={depression} className="jd-sky-night" />
                   ))}
                 </svg>
               </div>
@@ -415,7 +413,7 @@ export function FlightSky({ sky, flightId, locale, fromCode, toCode, fromZone, t
                     <circle className="jd-sky-disc" r={14.5} />
                     <path
                       className="jd-sky-glyph"
-                      d={AIRLINER}
+                      d={AIRLINER_PATH}
                       transform="rotate(180) scale(.78) translate(-12 -12)"
                     />
                   </g>

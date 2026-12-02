@@ -70,6 +70,7 @@ export const Logbook: SignIcon = (props) => <Sign {...props} kind="logbook" />
 export const PassportStamp: SignIcon = (props) => <Sign {...props} kind="passport-stamp" />
 export const Pencil: SignIcon = (props) => <Sign {...props} kind="pencil" />
 export const Fingerpost: SignIcon = (props) => <Sign {...props} kind="fingerpost" />
+export const AIRLINER_PATH = SIGNS.airliner.path
 export const Airliner: SignIcon = (props) => <Sign {...props} kind="airliner" />
 export const Railcar: SignIcon = (props) => <Sign {...props} kind="railcar" />
 export const RoadCar: SignIcon = (props) => <Sign {...props} kind="road-car" />

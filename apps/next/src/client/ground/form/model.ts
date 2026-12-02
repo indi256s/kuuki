@@ -193,6 +193,8 @@ export type ErrorCode =
 export type FormErrors = Record<string, ErrorCode>
 
 const blank = (value: string) => value.trim() === ''
+export const legNeedsYear = (leg: LegDraft, side: 'departure' | 'arrival'): boolean =>
+  blank(leg[`${side}Date`]) && !!leg[`${side}Partial`]
 const orNull = (value: string): string | null => (blank(value) ? null : value.trim())
 
 function checkDate(errors: FormErrors, key: string, value: string) {
@@ -229,10 +231,9 @@ export function validateState(state: FormState): FormErrors {
       const key = (field: string) => `leg:${leg.id}:${field}`
       if (!leg.from) errors[key('from')] = 'required'
       if (!leg.to) errors[key('to')] = 'required'
-      if (blank(leg.departureDate) && leg.departurePartial)
-        errors[key('departureDate')] = 'year-required'
+      if (legNeedsYear(leg, 'departure')) errors[key('departureDate')] = 'year-required'
       else checkDate(errors, key('departureDate'), leg.departureDate)
-      if (blank(leg.arrivalDate) && leg.arrivalPartial) errors[key('arrivalDate')] = 'year-required'
+      if (legNeedsYear(leg, 'arrival')) errors[key('arrivalDate')] = 'year-required'
       else checkDate(errors, key('arrivalDate'), leg.arrivalDate)
       checkTime(errors, key('departureTime'), leg.departureTime)
       checkTime(errors, key('arrivalTime'), leg.arrivalTime)

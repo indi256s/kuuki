@@ -1,6 +1,6 @@
 import type { LatLon } from '@kuuki/shared/geo'
 
-type Vec = readonly [number, number, number]
+export type Vec = readonly [number, number, number]
 type Ring = { points: Float64Array; cut: Uint8Array; centre: Vec; reach: number }
 
 export type Land = readonly Ring[]
@@ -18,31 +18,52 @@ export const MAP_FADE = { from: 0.22, to: 0.6 } as const
 
 const MAX_SCALE = 1060
 const CORNER = Math.hypot(MAP_FOCUS.x, MAP_BOX.height - MAP_FOCUS.y)
-const MIN_STEP = 2
+export const MIN_STEP = 2
 const MIN_SIZE = 2
 const PAD = 8
-const SPILL = 40
+export const SPILL = 40
 const ANTIMERIDIAN = 180 - 1e-6
 const LEFT = MAP_BOX.width * MAP_FADE.from - PAD
 const SAME_PLACE = 1 - 1e-9
-const RAD = Math.PI / 180
+export const RAD = Math.PI / 180
 
-const unit = (lat: number, lon: number): Vec => {
+export const unit = (lat: number, lon: number): Vec => {
   const level = Math.cos(lat * RAD)
   return [level * Math.cos(lon * RAD), level * Math.sin(lon * RAD), Math.sin(lat * RAD)]
 }
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: Vec, b: Vec): Vec => [
+export const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const cross = (a: Vec, b: Vec): Vec => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ]
-const normal = (v: Vec): Vec | null => {
+export const normal = (v: Vec): Vec | null => {
   const length = Math.hypot(v[0], v[1], v[2])
   return length < 1e-9 ? null : [v[0] / length, v[1] / length, v[2] / length]
 }
-const angle = (a: Vec, b: Vec) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))))
-const tenth = (value: number) => Math.round(value * 10) / 10
+export const angle = (a: Vec, b: Vec) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))))
+export const tenth = (value: number) => Math.round(value * 10) / 10
+
+export function routeFrame(from: LatLon, to: LatLon) {
+  const a = unit(from.lat, from.lon)
+  const b = unit(to.lat, to.lon)
+  if (dot(a, b) > SAME_PLACE) return null
+  const centre: Vec = normal([a[0] + b[0], a[1] + b[1], a[2] + b[2]]) ??
+    normal(cross(a, [0, 0, 1])) ?? [1, 0, 0]
+  const east = normal(cross([0, 0, 1], centre)) ?? [1, 0, 0]
+  const north = cross(centre, east)
+  return {
+    a,
+    b,
+    centre,
+    east,
+    north,
+    ax: dot(a, east),
+    ay: -dot(a, north),
+    bx: dot(b, east),
+    by: -dot(b, north),
+  }
+}
 const outside = (x: number, y: number) =>
   (x < LEFT ? 1 : x > MAP_BOX.width + PAD ? 2 : 0) |
   (y < -SPILL ? 4 : y > MAP_BOX.height + SPILL ? 8 : 0)
@@ -92,17 +113,9 @@ export function prepareLand(geojson: unknown): Land {
 }
 
 export function routeMap(land: Land, from: LatLon, to: LatLon): RouteMapShape | null {
-  const a = unit(from.lat, from.lon)
-  const b = unit(to.lat, to.lon)
-  if (dot(a, b) > SAME_PLACE) return null
-  const centre: Vec = normal([a[0] + b[0], a[1] + b[1], a[2] + b[2]]) ??
-    normal(cross(a, [0, 0, 1])) ?? [1, 0, 0]
-  const east = normal(cross([0, 0, 1], centre)) ?? [1, 0, 0]
-  const north = cross(centre, east)
-  const ax = dot(a, east)
-  const ay = -dot(a, north)
-  const bx = dot(b, east)
-  const by = -dot(b, north)
+  const frame = routeFrame(from, to)
+  if (!frame) return null
+  const { centre, east, north, ax, ay, bx, by } = frame
   const fit = Math.min(MAP_FOCUS.width / Math.abs(bx - ax), MAP_FOCUS.height / Math.abs(by - ay))
   const scale = Math.min(MAX_SCALE, fit)
   const view = Math.asin(Math.min(1, CORNER / scale))

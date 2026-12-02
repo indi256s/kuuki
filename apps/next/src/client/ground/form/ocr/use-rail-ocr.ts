@@ -136,13 +136,8 @@ export function useRailOcr(
     },
     [commit, pump],
   )
-  const reset = useCallback(() => {
-    abortAll()
-    setCutOff(false)
-    commit([])
-  }, [abortAll, commit])
 
   const busy = rows.some((row) => !isSettled(row.status))
   const settledCount = rows.filter((row) => isSettled(row.status)).length
-  return { rows, cutOff, busy, settledCount, add, stop, retry, remove, reset }
+  return { rows, cutOff, busy, settledCount, add, stop, retry, remove }
 }

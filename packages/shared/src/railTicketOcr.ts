@@ -4,6 +4,8 @@ export interface RailPartialDate {
   month: number
   day: number
 }
+export const monthDay = (partial: RailPartialDate): string =>
+  `${String(partial.month).padStart(2, '0')}-${String(partial.day).padStart(2, '0')}`
 export type RailTicketDate = string | RailPartialDate | null
 
 export const RAIL_CANDIDATE_FIELDS = [

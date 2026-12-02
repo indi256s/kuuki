@@ -1,7 +1,19 @@
 import type { LatLon } from '@kuuki/shared/geo'
-import type { Land } from './route-map-geometry'
+import {
+  MIN_STEP,
+  RAD,
+  SPILL,
+  angle,
+  cross,
+  dot,
+  normal,
+  routeFrame,
+  tenth,
+  unit,
+  type Land,
+  type Vec,
+} from './route-map-geometry'
 
-export type Vec = readonly [number, number, number]
 export type SkyRoute = {
   centre: Vec
   dir: Vec
@@ -9,13 +21,15 @@ export type SkyRoute = {
   north: Vec
   omega: number
   turn: number
+  cos: number
+  sin: number
   chord: number
 }
 export type SkyView = { x: number; y: number; scale: number; width: number; height: number }
-export type SkyEvent = { t: number; kind: 'sunrise' | 'sunset' }
+type SkyEvent = { t: number; kind: 'sunrise' | 'sunset' }
 export type SunSide = 'ahead' | 'behind' | 'right' | 'left'
 export type SkyLight = 'day' | 'low' | 'twilight' | 'night'
-export type SkySpan = { departMs: number; arriveMs: number; events: SkyEvent[] }
+type SkySpan = { departMs: number; arriveMs: number; events: SkyEvent[] }
 export type Sky = { route: SkyRoute; span: SkySpan | null }
 export type SkyStory =
   | { kind: 'sunset'; side: 'left' | 'right' | null; before: number }
@@ -23,10 +37,8 @@ export type SkyStory =
   | { kind: 'night'; side: 'left' | 'right' | null; dark: number; before: number }
   | { kind: 'day' | 'lit' | 'dark' }
 
-export const HORIZON = -0.833
+const HORIZON = -0.833
 
-const SAME_PLACE = 1 - 1e-9
-const RAD = Math.PI / 180
 const DAY_MS = 86400000
 const MINUTE_MS = 60000
 const EVENT_STEPS = 240
@@ -34,55 +46,33 @@ const REFINE_STEPS = 20
 const SHADE_STEPS = 180
 const ARC_STEPS = 48
 const CONE = 35 * RAD
-const MIN_STEP = 2
-const SPILL = 40
 const LONGEST_MS = DAY_MS
 const CIVIL_DUSK = -6
 
-const unit = (lat: number, lon: number): Vec => {
-  const level = Math.cos(lat * RAD)
-  return [level * Math.cos(lon * RAD), level * Math.sin(lon * RAD), Math.sin(lat * RAD)]
-}
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: Vec, b: Vec): Vec => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-const normal = (v: Vec): Vec | null => {
-  const length = Math.hypot(v[0], v[1], v[2])
-  return length < 1e-9 ? null : [v[0] / length, v[1] / length, v[2] / length]
-}
 const mix = (a: Vec, b: Vec, ka: number, kb: number): Vec => [
   ka * a[0] + kb * b[0],
   ka * a[1] + kb * b[1],
   ka * a[2] + kb * b[2],
 ]
-const angle = (a: Vec, b: Vec) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))))
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
-const tenth = (value: number) => Math.round(value * 10) / 10
+export const clamp = (value: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, value))
 
 export function skyRoute(from: LatLon, to: LatLon): SkyRoute | null {
-  const a = unit(from.lat, from.lon)
-  const b = unit(to.lat, to.lon)
-  if (dot(a, b) > SAME_PLACE) return null
-  const centre: Vec = normal([a[0] + b[0], a[1] + b[1], a[2] + b[2]]) ??
-    normal(cross(a, [0, 0, 1])) ?? [1, 0, 0]
+  const frame = routeFrame(from, to)
+  if (!frame) return null
+  const { a, b, centre, east, north, ax, ay, bx, by } = frame
   const dir = normal([b[0] - a[0], b[1] - a[1], b[2] - a[2]])
   if (!dir) return null
-  const east = normal(cross([0, 0, 1], centre)) ?? [1, 0, 0]
-  const north = cross(centre, east)
-  const ax = dot(a, east)
-  const ay = -dot(a, north)
-  const bx = dot(b, east)
-  const by = -dot(b, north)
+  const turn = Math.atan2(bx - ax, by - ay)
   return {
     centre,
     dir,
     east,
     north,
     omega: angle(a, b),
-    turn: Math.atan2(bx - ax, by - ay),
+    turn,
+    cos: Math.cos(turn),
+    sin: Math.sin(turn),
     chord: Math.hypot(bx - ax, by - ay),
   }
 }
@@ -111,7 +101,7 @@ export function sunAt(utcMs: number): Vec {
   return unit(declination / RAD, -15 * (hours - 12 + equation / 60))
 }
 
-export function routePoint(route: SkyRoute, t: number): Vec {
+function routePoint(route: SkyRoute, t: number): Vec {
   const along = (t - 0.5) * route.omega
   return mix(route.centre, route.dir, Math.cos(along), Math.sin(along))
 }
@@ -222,11 +212,10 @@ export function skyStory(route: SkyRoute, span: SkySpan): SkyStory | null {
   }
 }
 
-const place = (route: SkyRoute, view: SkyView, x: number, y: number): [number, number] => {
-  const cos = Math.cos(route.turn)
-  const sin = Math.sin(route.turn)
-  return [view.x + (x * cos - y * sin) * view.scale, view.y + (x * sin + y * cos) * view.scale]
-}
+const place = (route: SkyRoute, view: SkyView, x: number, y: number): [number, number] => [
+  view.x + (x * route.cos - y * route.sin) * view.scale,
+  view.y + (x * route.sin + y * route.cos) * view.scale,
+]
 const flat = (route: SkyRoute, point: Vec): [number, number] => [
   dot(point, route.east),
   -dot(point, route.north),
