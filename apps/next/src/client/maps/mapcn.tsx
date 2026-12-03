@@ -27,12 +27,14 @@ export function Map({
   locale = 'en',
   className = 'route-map-canvas',
   projection,
+  keyboard,
 }: {
   children: ReactNode
   onError: () => void
   locale?: 'en' | 'ru'
   className?: string
   projection?: MapLibreGL.ProjectionSpecification
+  keyboard?: { label: string; describedBy?: string }
 }) {
   const host = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreGL.Map | null>(null)
@@ -121,9 +123,31 @@ export function Map({
     if (!map || !ready) return
     map.setPaintProperty('background', 'background-color', waterColor())
   }, [map, ready, themeRevision])
+  const label = keyboard?.label,
+    describedBy = keyboard?.describedBy
+  useEffect(() => {
+    if (!map || !label) return
+    const canvas = map.getCanvas()
+    const role = canvas.getAttribute('role'),
+      name = canvas.getAttribute('aria-label')
+    const restore = (attribute: string, value: string | null) => {
+      if (value === null) canvas.removeAttribute(attribute)
+      else canvas.setAttribute(attribute, value)
+    }
+    canvas.tabIndex = 0
+    canvas.setAttribute('role', 'application')
+    canvas.setAttribute('aria-label', label)
+    if (describedBy) canvas.setAttribute('aria-describedby', describedBy)
+    return () => {
+      canvas.tabIndex = -1
+      restore('role', role)
+      restore('aria-label', name)
+      canvas.removeAttribute('aria-describedby')
+    }
+  }, [map, label, describedBy])
   return (
     <MapContext.Provider value={{ map, ready, themeRevision }}>
-      <div ref={host} className={className} aria-hidden="true" />
+      <div ref={host} className={className} aria-hidden={label ? undefined : 'true'} />
       {children}
     </MapContext.Provider>
   )

@@ -11,15 +11,18 @@ import { S, t } from '../copy'
 import type { FilterFacet } from './chip-label'
 import { FilterPanel } from './filter-panel'
 import { periodLabel, periodName } from './period-label'
-import { useAppliedFacets } from './use-applied-facets'
+import { isPeriodActive, useAppliedFacets } from './use-applied-facets'
 import './filters.css'
+
+type PanelSource = 'period' | 'add' | 'overflow' | 'chip'
 
 export function FilterBar() {
   const { filter, locale, isCurrent, payload, scope, actions } = useOverview()
   const hasGround = (payload?.ground.length ?? 0) > 0
   const travelScope = scope?.figures.scope ?? 'all'
   const facets = useAppliedFacets().filter(({ facet }) => facet !== 'period')
-  const conditions = facets.length + (filter.period ? 1 : 0)
+  const periodActive = isPeriodActive(filter)
+  const conditions = facets.length + (periodActive ? 1 : 0)
   const bar = useRef<HTMLDivElement>(null),
     chips = useRef<HTMLDivElement>(null),
     overflow = useRef<HTMLButtonElement>(null),
@@ -33,17 +36,28 @@ export function FilterBar() {
     const target =
       key === 'add'
         ? null
-        : chips.current?.querySelector<HTMLElement>(
-            `[data-filter-chip="${key}"]:not([hidden]) .ui-chip-remove`,
-          )
+        : key === 'period'
+          ? bar.current?.querySelector<HTMLElement>('.ov-filter-period')
+          : chips.current?.querySelector<HTMLElement>(
+              `[data-filter-chip="${key}"]:not([hidden]) .ui-chip-remove`,
+            )
     ;(target ?? bar.current?.querySelector<HTMLElement>('.ov-filter-add'))?.focus()
   })
-  const [panel, setPanel] = useState<{ anchor: HTMLElement; facet?: FilterFacet } | null>(null)
-  const open = (anchor: HTMLElement, facet?: FilterFacet) => {
+  const [panel, setPanel] = useState<{
+    anchor: HTMLElement
+    source: PanelSource
+    facet?: FilterFacet
+  } | null>(null)
+  const open = (anchor: HTMLElement, source: PanelSource, facet?: FilterFacet) => {
     if (!isCurrent()) return
     anchor.focus()
-    setPanel({ anchor, facet })
+    if (panel?.anchor === anchor) {
+      setPanel(null)
+      return
+    }
+    setPanel({ anchor, source, facet })
   }
+  const openFrom = panel?.anchor.isConnected ? panel : null
   useLayoutEffect(() => {
     const node = bar.current
     if (!node) return
@@ -136,28 +150,37 @@ export function FilterBar() {
           <Button
             className="ov-filter-period"
             aria-label={periodName(filter.period, locale)}
-            data-active={filter.period ? '' : undefined}
-            onClick={(event) => open(event.currentTarget, 'period')}
+            aria-haspopup="dialog"
+            aria-expanded={openFrom?.source === 'period'}
+            data-active={periodActive ? '' : undefined}
+            onClick={(event) => open(event.currentTarget, 'period', 'period')}
           >
             {periodLabel(filter.period, locale)}
           </Button>
-          <Button className="ov-filter-add" onClick={(event) => open(event.currentTarget)}>
+          <Button
+            className="ov-filter-add"
+            aria-haspopup="dialog"
+            aria-expanded={openFrom?.source === 'add'}
+            onClick={(event) => open(event.currentTarget, 'add')}
+          >
             <Plus size={16} aria-hidden="true" />
             {locale === 'ru' ? 'Фильтр' : 'Filter'}
           </Button>
         </div>
         {facets.length ? (
-          <div className="ov-filter-chips" ref={chips}>
+          <div key="facets" className="ov-filter-chips" ref={chips}>
             {facets.map(({ facet, label, swatch, removeLabel, remove }, position) => (
               <span key={facet} data-filter-chip={facet} hidden={position >= visible}>
                 <Chip
                   label={label}
                   swatch={swatch}
+                  popup="dialog"
+                  expanded={openFrom?.source === 'chip' && openFrom.facet === facet}
                   onOpen={() => {
                     const anchor = chips.current?.querySelector<HTMLElement>(
                       `[data-filter-chip="${facet}"] .ui-chip-body`,
                     )
-                    if (anchor) open(anchor, facet)
+                    if (anchor) open(anchor, 'chip', facet)
                   }}
                   onRemove={() => {
                     if (!isCurrent()) return
@@ -178,7 +201,9 @@ export function FilterBar() {
                   ? `Ещё фильтров: ${formatNumber(locale, remaining)}`
                   : `${formatNumber(locale, remaining)} more filters`
               }
-              onClick={(event) => open(event.currentTarget)}
+              aria-haspopup="dialog"
+              aria-expanded={openFrom?.source === 'overflow'}
+              onClick={(event) => open(event.currentTarget, 'overflow')}
             >
               +{formatNumber(locale, remaining)}
             </Button>
@@ -193,9 +218,26 @@ export function FilterBar() {
                   actions.clear()
                 }}
               >
-                {locale === 'ru' ? 'Сбросить всё' : 'Clear all'}
+                {t(S.clearAll, locale)}
               </Button>
             ) : null}
+          </div>
+        ) : periodActive ? (
+          <div key="period" className="ov-filter-chips" ref={chips}>
+            <span className="ov-filter-note">{t(S.periodFiltered, locale)}</span>
+            <Button
+              ref={reset}
+              variant="ghost"
+              className="ov-filter-reset"
+              aria-label={t(S.periodClearName, locale)}
+              onClick={() => {
+                if (!isCurrent()) return
+                focusAfter.current = 'period'
+                actions.setPeriod(null)
+              }}
+            >
+              {t(S.periodClear, locale)}
+            </Button>
           </div>
         ) : null}
       </div>

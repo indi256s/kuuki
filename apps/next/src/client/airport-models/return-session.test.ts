@@ -58,6 +58,22 @@ it('keeps same-tab restoration when storage is blocked and expires old snapshots
   expect(getOverviewReturn('a')).toBeNull()
 })
 
+it('drops a stored snapshot of the retired Routes view and still restores an Airports one', async () => {
+  const reloaded = async (category: string) => {
+    history.replaceState({}, '', '/overview')
+    const item = captureAirportReturn('a', {}, ui)
+    sessionStorage.setItem(
+      'kuuki:airport-returns:v1',
+      JSON.stringify([{ ...item, category, visited: true }]),
+    )
+    vi.resetModules()
+    const fresh = await import('./return-session')
+    return fresh.getOverviewReturn('a')
+  }
+  expect(await reloaded('airports')).toMatchObject({ category: 'airports', airport: 'TBS' })
+  expect(await reloaded('routes')).toBeNull()
+})
+
 it('retains only ten transitions and clears all owner records on identity retirement', () => {
   history.replaceState({}, '', '/overview')
   const first = captureAirportReturn('a', {}, ui)

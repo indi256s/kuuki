@@ -11,7 +11,7 @@ import {
   type CountForms,
   type Locale,
 } from '../../../lib/format'
-import { forms, S, t } from '../copy'
+import { fill, forms, S, t } from '../copy'
 import { IsoFigure } from '../iso/iso-figure'
 import { spike } from '../iso/spike'
 import { odometer } from '../iso/odometer'
@@ -19,7 +19,6 @@ import { pickLine } from '../narrator/pick'
 import { useOverview } from '../store/overview-context'
 import { facetName } from '../filters/chip-label'
 import { journalLinkFor } from '../page/journal-link'
-import { isZeroScope } from '../store/scope-state'
 import { odometerDigits, stubBucket } from './records'
 import './hero.css'
 
@@ -30,8 +29,10 @@ const copy = {
   geography: { en: 'Geography', ru: 'География' },
   byAir: { en: 'by air', ru: 'по воздуху' },
   byGround: { en: 'by ground', ru: 'по земле' },
-  allTravel: { en: 'in total', ru: 'всего' },
+  airAndGround: { en: 'by air and ground', ru: 'по воздуху и по земле' },
+  passport: { en: 'in your Passport', ru: 'в паспорте' },
   lastPublished: { en: 'last published total', ru: 'последний опубликованный итог' },
+  includesGround: { en: 'includes {km} km by ground', ru: 'включая {km} км по земле' },
 }
 const countryForms: CountForms = {
   en: { one: '{count} country or territory', other: '{count} countries & territories' },
@@ -41,7 +42,7 @@ const noun = (locale: Locale, n: number, set: CountForms) =>
   formatCount(locale, n, set).replace(formatNumber(locale, n), '').trim()
 
 export function HeroPanel() {
-  const { scope, all, payload, filter, locale, ownerKey } = useOverview()
+  const { scope, all, payload, locale, ownerKey } = useOverview()
   const f = scope?.figures
   const ground = f?.scope === 'ground'
   const flights = f?.flights ?? 0
@@ -54,27 +55,28 @@ export function HeroPanel() {
     [ground, flights, distance],
   )
   if (!payload || !scope || !all || !f) return <p role="status">{t(S.loading, locale)}</p>
-  const zero = isZeroScope(scope, filter)
-  const number = (n: number) => (zero ? '—' : formatNumber(locale, n))
-  const km = number(Math.round(f.travelKm))
-  const countrySource =
-    f.countries.source === 'by_air'
-      ? t(copy.byAir, locale)
+  const km = formatNumber(locale, Math.round(f.travelKm))
+  const groundKm = f.scope === 'all' ? Math.round(f.travelKm) - Math.round(f.distanceKm) : 0
+  const countrySource = t(
+    f.countries.source === 'passport'
+      ? payload.derivedReady
+        ? copy.passport
+        : copy.lastPublished
       : f.countries.source === 'ground'
-        ? t(copy.byGround, locale)
-        : f.countries.source === 'all' && payload.ground.length > 0
-          ? t(copy.allTravel, locale)
-          : !payload.derivedReady
-            ? t(copy.lastPublished, locale)
-            : ''
-  const footer = zero ? null : pickLine('hero', scope, all, ownerKey, locale)
+        ? copy.byGround
+        : f.countries.source === 'all' && f.groundJourneys > 0
+          ? copy.airAndGround
+          : copy.byAir,
+    locale,
+  )
+  const footer = pickLine('hero', scope, all, ownerKey, locale)
   return (
     <section className="ov3-hero-panel" data-scope={f.scope} aria-label={t(S.figures, locale)}>
       <div className="ov3-hero-heading">
         <dl className="ov3-hero-lead">
           <dt>{ground ? t(copy.distance, locale) : noun(locale, f.flights, forms.flights)}</dt>
           <dd aria-label={ground ? t(copy.distance, locale) : t(S.flights, locale)}>
-            <NumericValue locale={locale} value={ground ? km : number(f.flights)} />
+            <NumericValue locale={locale} value={ground ? km : formatNumber(locale, f.flights)} />
             {ground ? (
               <span className="ov3-hero-unit">
                 {' '}
@@ -83,11 +85,9 @@ export function HeroPanel() {
             ) : null}
           </dd>
         </dl>
-        {!zero ? (
-          <span className="ov3-hero-drawing" aria-hidden="true">
-            <IsoFigure figure={figure} />
-          </span>
-        ) : null}
+        <span className="ov3-hero-drawing" aria-hidden="true">
+          <IsoFigure figure={figure} />
+        </span>
       </div>
       <dl className="ov3-hero-facts">
         {!ground ? (
@@ -100,36 +100,35 @@ export function HeroPanel() {
                   {' '}
                   {t(copy.km, locale)}
                 </span>
+                {groundKm > 0 ? (
+                  <span className="ov3-hero-note">
+                    {fill(t(copy.includesGround, locale), { km: formatNumber(locale, groundKm) })}
+                  </span>
+                ) : null}
               </dd>
             </div>
             <div className="ov3-hero-row" data-record="air">
               <dt>{t(copy.air, locale)}</dt>
               <dd>
-                {zero ? (
-                  '—'
-                ) : (
-                  <>
-                    {formatDuration(locale, f.durationMinutes)
-                      .split(' ')
-                      .map((part, index) => {
-                        const separator = part.lastIndexOf(' ')
-                        const quantity = part.slice(0, separator)
-                        const unit = part.slice(separator + 1)
-                        return (
-                          <Fragment key={index}>
-                            {index > 0 ? ' ' : null}
-                            <span className="ov3-hero-duration-part">
-                              <NumericValue locale={locale} value={quantity} />
-                              <span className="ov3-hero-unit">
-                                {' '}
-                                {unit}
-                              </span>
-                            </span>
-                          </Fragment>
-                        )
-                      })}
-                  </>
-                )}
+                {formatDuration(locale, f.durationMinutes)
+                  .split(' ')
+                  .map((part, index) => {
+                    const separator = part.lastIndexOf(' ')
+                    const quantity = part.slice(0, separator)
+                    const unit = part.slice(separator + 1)
+                    return (
+                      <Fragment key={index}>
+                        {index > 0 ? ' ' : null}
+                        <span className="ov3-hero-duration-part">
+                          <NumericValue locale={locale} value={quantity} />
+                          <span className="ov3-hero-unit">
+                            {' '}
+                            {unit}
+                          </span>
+                        </span>
+                      </Fragment>
+                    )
+                  })}
               </dd>
             </div>
           </>
@@ -137,24 +136,22 @@ export function HeroPanel() {
         <div className="ov3-hero-row" data-record="countries">
           <dt>{t(copy.geography, locale)}</dt>
           <dd>
-            <NumericValue locale={locale} value={number(f.countries.value)} />
+            <NumericValue locale={locale} value={formatNumber(locale, f.countries.value)} />
             <span className="ov3-hero-unit">
               {' '}
               {noun(locale, f.countries.value, countryForms)}
             </span>
-            {countrySource ? <span className="ov3-hero-note">{countrySource}</span> : null}
+            <span className="ov3-hero-note">{countrySource}</span>
             {!ground ? (
               <span className="ov3-hero-note">
-                {zero
-                  ? `— ${t(S.airports, locale).toLocaleLowerCase(locale)}`
-                  : formatCount(locale, f.airports, forms.airports)}
+                {formatCount(locale, f.airports, forms.airports)}
               </span>
             ) : null}
           </dd>
         </div>
       </dl>
-      {!zero && f.flights > 0 && !ground ? <JournalLink /> : null}
-      {ground && !zero ? <JournalLink ground /> : null}
+      {f.flights > 0 && !ground ? <JournalLink /> : null}
+      {ground ? <JournalLink ground /> : null}
       {footer ? <p className="ov3-hero-footer">{footer}</p> : null}
     </section>
   )

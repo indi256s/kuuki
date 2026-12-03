@@ -246,7 +246,7 @@ export function hangars(
     )
     const lighting = (hot: boolean) => {
       if (hot) s.glow(4, () => s.poly(door, 'accent', 'none'))
-      s.poly(door, hot ? 'accent' : 'glass', hot ? 'accent' : 'line')
+      s.poly(door, hot ? 'accent' : 'side', hot ? 'accent' : 'line')
       s.segs(
         [0.31, 0.5, 0.69].map((q) =>
           front([

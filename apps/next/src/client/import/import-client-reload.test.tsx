@@ -434,7 +434,9 @@ describe('R4 recovery continuation', () => {
     })
     await user.click(screen.getAllByRole('option')[0])
     await user.click(screen.getByRole('radio', { name: /^Other/ }))
-    fireEvent.change(screen.getByLabelText('Other date'), { target: { value: '03/01/2026' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Other date' }), {
+      target: { value: '03/01/2026' },
+    })
     post.mockImplementationOnce(async () => {
       throw new TypeError('Lost response')
     })

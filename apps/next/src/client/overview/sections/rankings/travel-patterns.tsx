@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState, type CSSProperties } from 'react'
 import type { Rankings } from '@kuuki/shared/overview/rankings'
 import { Button } from '../../../ui/button'
+import { Disclosure } from '../../../ui/disclosure'
 import { useOverview } from '../../store/overview-context'
 import { copy, flights, percent, number } from './display'
 import './travel-patterns.css'
@@ -70,6 +71,12 @@ function PatternEvidence({
   const unknown = pattern.categories.find((item) => item.key === 'unknown')?.count ?? 0
   const hasDetails =
     filtered || pattern.id === 'daytime' || (selection && selection.key !== 'unknown')
+  const summary = filtered
+    ? copy(locale, 'Compare with the whole journal', 'Сравнение со всем журналом')
+    : pattern.id === 'daytime'
+      ? copy(locale, 'How day and night are counted', 'Как считаются день и ночь')
+      : copy(locale, 'Filter by flight length', 'Фильтр по дальности')
+  const journal = copy(locale, 'Whole journal', 'Весь журнал')
   return (
     <article className="ov3-pattern">
       <div className="ov3-pattern-heading">
@@ -109,15 +116,24 @@ function PatternEvidence({
       ) : (
         <p>{copy(locale, 'No flights in this selection', 'В выборке нет перелётов')}</p>
       )}
+      {unknown > 0 && pattern.id === 'daytime' && (
+        <div className="ov3-pattern-actions">
+          <Link
+            className="ui-button"
+            data-variant="secondary"
+            data-dense="true"
+            href="/journal?missing=times"
+          >
+            {copy(locale, 'Add times', 'Указать время')}
+          </Link>
+        </div>
+      )}
       {hasDetails && (
-        <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-          <summary>
-            {copy(
-              locale,
-              filtered ? 'Lifetime comparison' : 'Details',
-              filtered ? 'Сравнение со всей историей' : 'Подробности',
-            )}
-          </summary>
+        <Disclosure
+          open={expanded}
+          onOpenChange={setExpanded}
+          summary={<span className="ov3-card-more">{summary}</span>}
+        >
           {selection && <p role="status">{label(selection.key)}</p>}
           {pattern.id === 'daytime' && (
             <p>
@@ -135,7 +151,7 @@ function PatternEvidence({
                 <tr>
                   <th>{copy(locale, 'Category', 'Категория')}</th>
                   <th>{copy(locale, 'Selected flights', 'Перелёты в выборке')}</th>
-                  <th>{copy(locale, 'Whole lifetime journal', 'Вся история перелётов')}</th>
+                  <th>{journal}</th>
                 </tr>
               </thead>
               <tbody>
@@ -165,23 +181,17 @@ function PatternEvidence({
           )}
           {filtered && (
             <p>
-              {copy(locale, 'Whole lifetime journal', 'Вся история перелётов')}:{' '}
-              {flights(locale, baseline.total)}
+              {journal}: {flights(locale, baseline.total)}
             </p>
           )}
-          <div className="ov3-pattern-actions">
-            {selection && selection.key !== 'unknown' && (
+          {selection && selection.key !== 'unknown' && (
+            <div className="ov3-pattern-actions">
               <Button dense variant="secondary" onClick={filterSelection}>
                 {copy(locale, 'Filter Overview', 'Фильтровать обзор')}
               </Button>
-            )}
-            {unknown > 0 && pattern.id === 'daytime' && (
-              <Link className="ui-button" data-variant="ghost" href="/journal">
-                {copy(locale, 'Add times', 'Указать время')}
-              </Link>
-            )}
-          </div>
-        </details>
+            </div>
+          )}
+        </Disclosure>
       )}
     </article>
   )

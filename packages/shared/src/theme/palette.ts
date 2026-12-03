@@ -30,16 +30,6 @@ export type AccentTheme = {
 
 export type MakerKey = MakerSlot
 
-export const REGION_KEYS = [
-  'africa',
-  'americas',
-  'antarctica',
-  'asia',
-  'europe',
-  'oceania',
-] as const
-export type RegionKey = (typeof REGION_KEYS)[number]
-
 export const SURFACES: Record<Mode, Surfaces> = {
   light: {
     background: '#ffffff',
@@ -304,25 +294,6 @@ export const MAKERS: Record<Mode, Record<MakerKey, string>> = {
 }
 
 export const MAKER_KEYS = Object.keys(MAKERS.light) as MakerKey[]
-
-export const REGIONS: Record<Mode, Record<RegionKey, string>> = {
-  light: {
-    africa: '#9f8151',
-    americas: '#844333',
-    antarctica: '#4e586c',
-    asia: '#945198',
-    europe: '#558cb9',
-    oceania: '#487a6d',
-  },
-  dark: {
-    africa: '#e7bd7a',
-    americas: '#d5725a',
-    antarctica: '#8892a8',
-    asia: '#d48dd8',
-    europe: '#a6c9e7',
-    oceania: '#71bca8',
-  },
-}
 
 export type Neutrals = {
   zero: string

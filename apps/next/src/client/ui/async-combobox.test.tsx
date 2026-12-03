@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { AsyncCombobox } from './combobox'
 
 type Item = { key: string; label: string }
@@ -109,6 +109,68 @@ describe('AsyncCombobox', () => {
     })
     await type(input, 'kars')
     expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Retry' }))).toBe(false)
+  })
+
+  it('scrolls each option the arrow keys reach into view', async () => {
+    const reveal = vi.fn()
+    Element.prototype.scrollIntoView = reveal
+    onTestFinished(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    })
+    const { input } = setup(async () => [
+      { key: 'one', label: 'Kars' },
+      { key: 'two', label: 'Karsiyaka' },
+      { key: 'three', label: 'Karshi' },
+    ])
+    input.focus()
+    await type(input, 'kars')
+    reveal.mockClear()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(reveal.mock.contexts).toEqual([
+      screen.getByRole('option', { name: /Karsiyaka/ }),
+      screen.getByRole('option', { name: /Karshi/ }),
+    ])
+    expect(reveal).toHaveBeenLastCalledWith({ block: 'nearest' })
+  })
+
+  it('lifts the active option out from under the pinned search field in the sheet', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+    })
+    Element.prototype.scrollIntoView = vi.fn()
+    onTestFinished(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    })
+    setup(async () => [
+      { key: 'one', label: 'Kars' },
+      { key: 'two', label: 'Karsiyaka' },
+    ])
+    fireEvent.click(screen.getByRole('combobox', { name: 'City', expanded: false }))
+    const sheet = screen.getByRole('dialog')
+    const search = within(sheet).getByRole('combobox', { name: 'City' })
+    await type(search, 'kars')
+    const field = sheet.querySelector<HTMLElement>('.flight-search-input')!
+    field.style.position = 'sticky'
+    const scroller = field.parentElement!
+    scroller.style.overflowY = 'auto'
+    let top = 300
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = value
+      },
+    })
+    const option = screen.getByRole('option', { name: /Karsiyaka/ })
+    option.style.scrollMarginTop = '8px'
+    vi.spyOn(field, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 70 } as DOMRect)
+    vi.spyOn(option, 'getBoundingClientRect').mockReturnValue({ top: 40, bottom: 107 } as DOMRect)
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(option).toHaveAttribute('aria-selected', 'true')
+    expect(option.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(scroller.scrollTop).toBe(262)
   })
 
   it('keeps the previous results on screen while a new query loads, but never lets one be chosen', async () => {

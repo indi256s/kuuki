@@ -782,7 +782,7 @@ it('SSR and hydration begin with a stable null UI bus and no private requests', 
   const errors = vi.spyOn(console, 'error')
   render(element, { container, hydrate: true })
   expect(container.textContent).toBe(
-    '{"hoverRoute":null,"hoverGhost":null,"focusRoute":null,"replayStarted":false}',
+    '{"hoverRoute":null,"hoverGhost":null,"focusRoute":null,"replayStarted":false,"rankingsView":"airlines"}',
   )
   expect(fetcher).not.toHaveBeenCalled()
   expect(api.put).not.toHaveBeenCalled()

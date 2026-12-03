@@ -312,7 +312,8 @@
 }
 
 .date-tiles-track {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.75rem - var(--space-2)), 1fr));
   gap: var(--space-1);
   padding: var(--space-1);
   border-radius: var(--radius-md);
@@ -320,7 +321,6 @@
 }
 .date-tile {
   position: relative;
-  flex: 1 1 0;
   min-width: 0;
   min-height: 56px;
   display: flex;

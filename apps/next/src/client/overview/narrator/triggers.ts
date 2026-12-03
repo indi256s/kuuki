@@ -4,14 +4,18 @@ import type { OverviewScope } from '@kuuki/shared/overview/figures'
 import { SECTION_GATES } from '@kuuki/shared/overview/goals'
 import { calendarDay } from '@kuuki/shared/overview/next'
 import type { SectionId } from '@kuuki/shared/overview/prefs'
+import { noBreak } from '../../../lib/format'
+import type { OverviewUISnapshot } from '../store/ui-bus'
 
 export type NarratorSlot = SectionId | 'globe' | 'hero' | 'heroSmall' | 'firstRun' | 'zero'
 export type HeroRecord = 'flights' | 'km' | 'air' | 'countries' | 'airports'
+export type RankingsView = OverviewUISnapshot['rankingsView']
 export interface Trigger {
   id: string
   slot: NarratorSlot
   priority: number
   record?: HeroRecord
+  view?: RankingsView
   words?: Record<string, 'month' | 'yearMonth' | 'day'>
   when(scope: OverviewScope, all: OverviewScope): Record<string, string | number> | null
 }
@@ -400,7 +404,7 @@ export const TRIGGERS: Trigger[] = [
     when: (scope) => {
       if (scope.routes.status !== 'ready') return null
       const top = scope.routes.value.top
-      return top && top.count > 1 ? { route: routeArrow(top.key), count: top.count } : null
+      return top && top.count > 1 ? { route: noBreak(routeArrow(top.key)), count: top.count } : null
     },
   },
   {
@@ -606,7 +610,18 @@ export const TRIGGERS: Trigger[] = [
       if (scope.rhythm.status !== 'ready') return null
       const v = scope.rhythm.value
       const gap = v.longestGap
-      return gap && gap.months > 0 ? { months: gap.months, from: gap.from, to: gap.to } : null
+      return gap && gap.months > 1 ? { months: gap.months, from: gap.from, to: gap.to } : null
+    },
+  },
+  {
+    id: 'rhythm:gap-month',
+    slot: 'rhythm',
+    priority: 70,
+    words: { month: 'yearMonth' },
+    when: (scope) => {
+      if (scope.rhythm.status !== 'ready') return null
+      const gap = scope.rhythm.value.longestGap
+      return gap?.months === 1 ? { month: gap.from } : null
     },
   },
   {
@@ -671,6 +686,7 @@ export const TRIGGERS: Trigger[] = [
   {
     id: 'rankings:tbilisi-half',
     slot: 'rankings',
+    view: 'airports',
     priority: 100,
     when: (scope) => {
       const count = scope.rankings.airports.find((row) => row.key === 'TBS')?.count
@@ -682,6 +698,7 @@ export const TRIGGERS: Trigger[] = [
   {
     id: 'rankings:airport-leader',
     slot: 'rankings',
+    view: 'airports',
     priority: 60,
     when: (scope) => {
       const leader = scope.rankings.leaders.airports
@@ -694,6 +711,7 @@ export const TRIGGERS: Trigger[] = [
   {
     id: 'rankings:airline-leader',
     slot: 'rankings',
+    view: 'airlines',
     priority: 80,
     when: (scope) => {
       const leader = scope.rankings.leaders.airlines
@@ -707,8 +725,22 @@ export const TRIGGERS: Trigger[] = [
     },
   },
   {
+    id: 'rankings:airline-spread',
+    slot: 'rankings',
+    view: 'airlines',
+    priority: 50,
+    when: (scope) => {
+      const leader = scope.rankings.leaders.airlines
+      const top = leader.top[0]
+      return scope.rankings.airlines.length >= 3 && top && top.count <= leader.total / 2
+        ? { airlines: scope.rankings.airlines.length }
+        : null
+    },
+  },
+  {
     id: 'rankings:new-airline-leader',
     slot: 'rankings',
+    view: 'airlines',
     priority: 95,
     when: (scope, all) => {
       const year = scope.figures.byYear.filter((row) => row.flights > 0).at(-1)
@@ -734,6 +766,7 @@ export const TRIGGERS: Trigger[] = [
   {
     id: 'rankings:two-airline-split',
     slot: 'rankings',
+    view: 'airlines',
     priority: 85,
     when: (scope) => {
       const [first, second] = scope.rankings.airlines
@@ -745,18 +778,6 @@ export const TRIGGERS: Trigger[] = [
         first.count <= flights * 0.6 &&
         second.count <= flights * 0.6
         ? { percent: Math.round(((first.count + second.count) / flights) * 100) }
-        : null
-    },
-  },
-  {
-    id: 'rankings:route-leader',
-    slot: 'rankings',
-    priority: 90,
-    when: (scope) => {
-      const leader = scope.rankings.leaders.routes
-      const top = leader.top[0]
-      return top && top.count > 1 && top.count > leader.total / 2
-        ? { route: top.key, count: top.count }
         : null
     },
   },

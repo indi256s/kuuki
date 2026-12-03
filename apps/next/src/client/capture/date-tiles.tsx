@@ -71,7 +71,7 @@ export function DateTiles({
           ? 'other'
           : null
   const otherDay = choice === 'other' && validDay(value) ? dayParts(locale, value) : null
-  const tiles: { key: DateChoice; title: string; date: string }[] = [
+  const tiles: { key: DateChoice; title: string; date: string; name?: string }[] = [
     {
       key: 'today',
       title: ru ? 'Сегодня' : 'Today',
@@ -85,7 +85,10 @@ export function DateTiles({
     {
       key: 'other',
       title: otherDay ? `${otherDay.day} ${otherDay.month}` : ru ? 'Другая' : 'Other',
-      date: otherDay ? `${otherDay.weekday} ${otherDay.year}` : ru ? 'календарь' : 'calendar',
+      date: otherDay ? `${otherDay.weekday} ${otherDay.year}` : ru ? 'дата' : 'date',
+      name: otherDay
+        ? `${otherDay.weekday} ${otherDay.day} ${otherDay.month} ${otherDay.year}`
+        : undefined,
     },
   ]
   const pick = (key: DateChoice) => {
@@ -98,6 +101,7 @@ export function DateTiles({
     onChange(key === 'today' ? today : yesterday)
   }
   const errorId = `${id}-error`
+  const otherName = ru ? 'Другая дата' : 'Other date'
   const showCalendar = choice === 'other'
   return (
     <fieldset className="date-tiles" disabled={disabled}>
@@ -112,6 +116,7 @@ export function DateTiles({
               required
               checked={choice === tile.key}
               ref={!showCalendar && index === 0 ? inputRef : undefined}
+              aria-label={tile.name}
               aria-describedby={error && !showCalendar ? errorId : undefined}
               onChange={() => pick(tile.key)}
               onBlur={onBlur}
@@ -123,7 +128,7 @@ export function DateTiles({
       </div>
       {showCalendar ? (
         <Calendar
-          label={ru ? 'Другая дата' : 'Other date'}
+          label={otherName}
           value={value}
           onChange={onChange}
           onBlur={onBlur}

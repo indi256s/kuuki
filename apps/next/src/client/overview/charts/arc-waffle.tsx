@@ -1,9 +1,11 @@
 import type { SVGProps } from 'react'
 import { apportion } from './apportion'
 import { KuukiChart, type ChartPoint, type KuukiChartProps } from './kuuki-chart'
+import { useTextScale } from './use-width'
 import './arc-waffle.css'
 
 const CELLS = 100
+export const waffleLegendRow = (textScale: number) => 16 + 20 * Math.max(1, textScale)
 
 type WaffleProps<T> = Pick<
   KuukiChartProps<T>,
@@ -21,6 +23,7 @@ type WaffleProps<T> = Pick<
 
 export function ArcWaffle<T>(props: WaffleProps<T>) {
   const counts = apportion(props.points.map(props.value), CELLS)
+  const row = waffleLegendRow(useTextScale())
   const applied = (point: ChartPoint<T>) => props.appliedKeys.includes(point.key)
   return (
     <KuukiChart
@@ -53,7 +56,7 @@ export function ArcWaffle<T>(props: WaffleProps<T>) {
                 strokeWidth: outlined ? 1 : undefined,
                 'data-kc-outline': outlined || undefined,
               } as SVGProps<SVGRectElement>
-              const y = index * 36
+              const y = index * row
               return (
                 <g key={point.key} {...mark(point)}>
                   {cells.map((cell) => {
@@ -81,12 +84,25 @@ export function ArcWaffle<T>(props: WaffleProps<T>) {
                     x={legendX}
                     y={y}
                     width={size.width - legendX}
-                    height={36}
+                    height={row}
                     fill="transparent"
                   />
-                  <rect x={legendX + 2} y={y + 12} width={12} height={12} rx={3} {...paint} />
+                  <rect
+                    x={legendX + 2}
+                    y={y + row / 2 - 6}
+                    width={12}
+                    height={12}
+                    rx={3}
+                    {...paint}
+                  />
                   {outlined ? (
-                    <text x={legendX + 8} y={y + 22} textAnchor="middle" fontSize={12} data-sans>
+                    <text
+                      x={legendX + 8}
+                      y={y + row / 2 + 4}
+                      textAnchor="middle"
+                      fontSize={12}
+                      data-sans
+                    >
                       ?
                     </text>
                   ) : null}
@@ -94,7 +110,7 @@ export function ArcWaffle<T>(props: WaffleProps<T>) {
                     x={legendX + 24}
                     y={y}
                     width={Math.max(0, size.width - legendX - 138)}
-                    height={36}
+                    height={row}
                     pointerEvents="none"
                   >
                     <div className="arc-waffle-name">
@@ -105,7 +121,7 @@ export function ArcWaffle<T>(props: WaffleProps<T>) {
                   <text
                     className="arc-waffle-value"
                     x={size.width - 2}
-                    y={y + 22}
+                    y={y + row / 2 + 4}
                     textAnchor="end"
                     fontSize={13}
                   >

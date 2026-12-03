@@ -60,7 +60,7 @@ export function AirlineRing({
   const { locale, ownerKey } = useOverview()
   const [linked, setLinked] = useState<string | null>(null)
   const stops = top.map((row) => row.key),
-    size = dotRingSize(plan.span)
+    size = dotRingSize(plan.span, true)
   const slots = useComparisonSlots({
     analysis: 'airlines-cues',
     ownerId: ownerKey,
@@ -82,6 +82,7 @@ export function AirlineRing({
         kind: 'marked' as const,
         color: airlineColor(row.key),
         marker: cue.marker,
+        code: row.key,
         label: name(row.key),
       }
     }),
@@ -171,6 +172,7 @@ export function AirlineRing({
                   }}
                   highlightKey={linked}
                   centre={centre}
+                  labelled
                 />
               )}
             </KuukiChart>
@@ -206,6 +208,9 @@ export function AirlineRing({
               </svg>
               <span className="ov3-airline-legend-name">
                 {active ? '✓ ' : ''}
+                {span === 'full' && segment.kind === 'marked' && segment.label !== key ? (
+                  <span className="ov3-airline-legend-code">{key}</span>
+                ) : null}
                 {segment.label}
               </span>
               <span className="ov3-airline-legend-count">{number(locale, segment.count)}</span>

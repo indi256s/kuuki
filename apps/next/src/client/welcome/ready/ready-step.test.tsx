@@ -28,7 +28,7 @@ describe('ReadyStep', () => {
   it('renders the narrator line as the heading', () => {
     setup(vi.fn())
     const heading = screen.getByRole('heading', { level: 1 })
-    expect(heading).toHaveTextContent(/TBS–IST/)
+    expect(heading).toHaveTextContent(/TBS → IST/)
     expect(heading).toHaveAttribute('tabindex', '-1')
     expect(screen.getByText('YOUR JOURNAL IS OPEN')).toBeInTheDocument()
   })

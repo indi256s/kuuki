@@ -9,6 +9,7 @@ export type CountForms = {
 export type DateStyle = 'long' | 'medium' | 'padded' | 'short'
 
 const NBSP = ' '
+export const noBreak = (text: string) => text.replaceAll(' ', NBSP)
 const pluralRules: Partial<Record<Locale, Intl.PluralRules>> = {}
 const numberFormats: Partial<Record<Locale, Intl.NumberFormat>> = {}
 const dateFormats: Partial<Record<Locale, Partial<Record<DateStyle, Intl.DateTimeFormat>>>> = {}
@@ -29,6 +30,11 @@ export function monthName(locale: Locale, month: number): string {
         timeZone: 'UTC',
       })).format(date)
     : String(month)
+}
+
+export function monthTitle(locale: Locale, month: number): string {
+  const name = monthName(locale, month)
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
 }
 
 export function formatNumber(locale: Locale, n: number): string {

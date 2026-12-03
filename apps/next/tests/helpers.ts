@@ -37,8 +37,8 @@ export async function claimUsername(page: Page, baseURL: string) {
 }
 
 export async function fillManualFlight(page: Page) {
-  await page.getByRole('radio', { name: 'Other calendar', exact: true }).check()
-  await page.getByLabel('Other date', { exact: true }).fill('2025-06-01')
+  await page.getByRole('radio', { name: 'Other date', exact: true }).check()
+  await page.getByRole('textbox', { name: 'Other date', exact: true }).fill('2025-06-01')
   await page.getByRole('button', { name: 'From: city or airport', exact: true }).click()
   for (const [label, code] of [
     ['From airport', 'JFK'],

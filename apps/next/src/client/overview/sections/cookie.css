@@ -4,7 +4,13 @@
   color: var(--text);
   font-weight: 600;
   letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+}
+.ov3-cookie-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 .ov3-cookie-label,
 .ov3-cookie-detail {

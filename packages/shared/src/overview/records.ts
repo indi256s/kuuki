@@ -1,5 +1,5 @@
 import { utcOffsetMinutes } from '../timezones'
-import { rowCountries } from './filter'
+import { routeKey, rowCountries } from './filter'
 import { hasPreciseDuration, type Gate } from './figures'
 import type {
   OverviewPayload,
@@ -239,30 +239,47 @@ function latestDeparture(
   return best
 }
 
+interface RoutePair {
+  first: string
+  second: string
+  km: number | null
+  flights: number
+  outbound: number
+}
+
 function longestRoutes(rows: OverviewRow[]): Records['longest5'] {
-  const routes = new Map<
-    string,
-    { origin: string; destination: string; km: number | null; flights: number }
-  >()
+  const routes = new Map<string, RoutePair>()
   for (const row of rows) {
     if (!(row.weight > 0)) continue
     const km = row.distanceKm !== null && row.distanceKm >= 0 ? row.distanceKm / row.weight : null
     const known = km !== null && Number.isFinite(km) ? km : null
-    const key = `${row.origin}>${row.destination}`
-    const route = routes.get(key)
-    if (route) {
-      route.flights += row.weight
-      if (known !== null) route.km = Math.max(route.km ?? 0, known)
-    } else
-      routes.set(key, {
-        origin: row.origin,
-        destination: row.destination,
-        km: known,
-        flights: row.weight,
-      })
+    const outbound = row.origin <= row.destination
+    const key = routeKey(row.origin, row.destination)
+    const route: RoutePair = routes.get(key) ?? {
+      first: outbound ? row.origin : row.destination,
+      second: outbound ? row.destination : row.origin,
+      km: null,
+      flights: 0,
+      outbound: 0,
+    }
+    routes.set(key, route)
+    route.flights += row.weight
+    if (outbound) route.outbound += row.weight
+    if (known !== null) route.km = Math.max(route.km ?? 0, known)
   }
   return [...routes.values()]
-    .flatMap((route) => (route.km === null ? [] : [{ ...route, km: route.km }]))
+    .flatMap(({ first, second, km, flights, outbound }) => {
+      if (km === null) return []
+      const mostlyOutbound = outbound * 2 >= flights
+      return [
+        {
+          origin: mostlyOutbound ? first : second,
+          destination: mostlyOutbound ? second : first,
+          km,
+          flights,
+        },
+      ]
+    })
     .sort(
       (a, b) =>
         b.km - a.km ||

@@ -7,17 +7,22 @@
 .ov3-maker-legend {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: var(--space-2) var(--space-6);
+  gap: var(--space-5) var(--space-6);
 }
 .ov3-maker-legend button {
+  position: relative;
   background: none;
   border: 0;
   color: var(--text);
-  min-height: 44px;
-  padding: 8px 0;
+  padding: 0;
   text-align: left;
   cursor: pointer;
   white-space: normal;
+}
+.ov3-maker-legend button::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, (1lh - 44px) / 2) 0;
 }
 .ov3-maker-check {
   display: inline-block;

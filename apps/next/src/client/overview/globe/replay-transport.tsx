@@ -1,10 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronsUpDown } from '@keyline-icons/react'
 import { PlayPauseIcon } from '../../ui/icon-morph'
 import { Button } from '../../ui/button'
-import type { Locale } from '../../../lib/format'
-import { fitYearTicks, monthAt, monthCandidates, yearTicks, type TimelineItem } from './replay'
+import { formatMonthYear, type Locale } from '../../../lib/format'
+import {
+  fitYearTicks,
+  monthAt,
+  monthCandidates,
+  monthEndMs,
+  yearTicks,
+  type TimelineItem,
+} from './replay'
 
 const YEAR_LABEL = 30,
   YEAR_GAP = 12
@@ -17,6 +25,7 @@ export function ReplayTransport({
   paused,
   started,
   setPaused,
+  onOpen,
   seek,
   reduced,
   locale,
@@ -28,6 +37,7 @@ export function ReplayTransport({
   paused: boolean
   started: boolean
   setPaused: (paused: boolean) => void
+  onOpen: () => void
   seek: (time: number, phase: 'preview' | 'commit' | 'cancel') => void
   reduced: boolean
   locale: Locale
@@ -37,13 +47,14 @@ export function ReplayTransport({
   const draft = cursor.timeline === timeline ? cursor.draft : null
   const host = useRef<HTMLDivElement>(null),
     label = useRef<HTMLButtonElement>(null),
-    play = useRef<HTMLButtonElement>(null)
-  const handoff = useRef(false)
+    play = useRef<HTMLButtonElement>(null),
+    range = useRef<HTMLInputElement>(null)
+  const handoff = useRef<'play' | 'range' | null>(null)
   useEffect(() => {
-    if (started && handoff.current) {
-      handoff.current = false
-      play.current?.focus()
-    }
+    if (!started || !handoff.current) return
+    const target = handoff.current === 'range' ? range.current : play.current
+    handoff.current = null
+    target?.focus()
   }, [started])
   const candidates = useMemo(() => monthCandidates(timeline, durationMs), [timeline, durationMs])
   const month = monthAt(timeline, timeMs, durationMs)
@@ -66,13 +77,25 @@ export function ReplayTransport({
       ),
     [formatter, locale],
   )
+  const at = useCallback(
+    (startMs: number) =>
+      reduced
+        ? monthEndMs(
+            timeline,
+            candidates,
+            candidates.findIndex((item) => item.startMs === startMs),
+            durationMs,
+          )
+        : startMs,
+    [reduced, timeline, candidates, durationMs],
+  )
   const drag = useRef<{ origin: number; value: number } | null>(null)
   const change = (index: number, phase: 'preview' | 'commit') => {
     const next = candidates[index]?.startMs
     if (next === undefined) return
     if (drag.current) drag.current.value = next
     setCursor({ timeline, draft: phase === 'preview' ? next : null })
-    seek(next, phase)
+    seek(at(next), phase)
   }
   const finish = useCallback(
     (phase: 'commit' | 'cancel') => {
@@ -80,9 +103,9 @@ export function ReplayTransport({
       if (!current) return
       drag.current = null
       setCursor({ timeline, draft: null })
-      seek(phase === 'cancel' ? current.origin : current.value, phase)
+      seek(phase === 'cancel' ? current.origin : at(current.value), phase)
     },
-    [timeline, seek],
+    [timeline, seek, at],
   )
   const index = Math.max(
     0,
@@ -127,24 +150,42 @@ export function ReplayTransport({
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
   }, [expanded, finish])
-  if (reduced || !timeline.length) return null
+  if (!timeline.length || (reduced && candidates.length < 2)) return null
   if (!started)
     return (
       <div className="replay-transport" data-still="">
-        <Button
-          className="replay-start"
-          dense
-          aria-label={
-            locale === 'ru' ? 'Воспроизвести маршруты по месяцам' : 'Replay routes month by month'
-          }
-          onClick={() => {
-            handoff.current = true
-            setPaused(false)
-          }}
-        >
-          <PlayPauseIcon state={false} size={16} />
-          {locale === 'ru' ? 'Воспроизвести' : 'Replay'}
-        </Button>
+        {reduced ? (
+          <Button
+            className="replay-start"
+            dense
+            aria-label={
+              locale === 'ru' ? 'Показать маршруты по месяцам' : 'Show routes month by month'
+            }
+            onClick={() => {
+              handoff.current = 'range'
+              setExpanded(true)
+              seek(at(candidates[candidates.length - 1].startMs), 'commit')
+              onOpen()
+            }}
+          >
+            {locale === 'ru' ? 'По месяцам' : 'Month by month'}
+          </Button>
+        ) : (
+          <Button
+            className="replay-start"
+            dense
+            aria-label={
+              locale === 'ru' ? 'Воспроизвести маршруты по месяцам' : 'Replay routes month by month'
+            }
+            onClick={() => {
+              handoff.current = 'play'
+              setPaused(false)
+            }}
+          >
+            <PlayPauseIcon state={false} size={16} />
+            {locale === 'ru' ? 'Воспроизвести' : 'Replay'}
+          </Button>
+        )}
       </div>
     )
   return (
@@ -162,23 +203,25 @@ export function ReplayTransport({
         }
       }}
     >
-      <Button
-        ref={play}
-        className="replay-play"
-        dense
-        aria-label={
-          paused
-            ? locale === 'ru'
-              ? 'Продолжить повтор'
-              : 'Play replay'
-            : locale === 'ru'
-              ? 'Приостановить повтор'
-              : 'Pause replay'
-        }
-        onClick={() => setPaused(!paused)}
-      >
-        <PlayPauseIcon state={!paused} size={16} />
-      </Button>
+      {reduced ? null : (
+        <Button
+          ref={play}
+          className="replay-play"
+          dense
+          aria-label={
+            paused
+              ? locale === 'ru'
+                ? 'Продолжить повтор'
+                : 'Play replay'
+              : locale === 'ru'
+                ? 'Приостановить повтор'
+                : 'Pause replay'
+          }
+          onClick={() => setPaused(!paused)}
+        >
+          <PlayPauseIcon state={!paused} size={16} />
+        </Button>
+      )}
       <Button
         ref={label}
         className="replay-month"
@@ -186,6 +229,7 @@ export function ReplayTransport({
         morphText
         instantText
         textAlternatives={monthAlternatives}
+        icon={<ChevronsUpDown size={14} aria-hidden="true" />}
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
@@ -193,17 +237,26 @@ export function ReplayTransport({
       </Button>
       <div className="replay-scrubber">
         <input
+          ref={range}
           type="range"
           min={0}
           max={Math.max(0, candidates.length - 1)}
           step={1}
           value={index}
-          aria-label={locale === 'ru' ? 'Месяц повтора' : 'Replay month'}
-          aria-valuetext={candidates[index]?.month ?? ''}
+          aria-label={
+            reduced
+              ? locale === 'ru'
+                ? 'Месяц'
+                : 'Month'
+              : locale === 'ru'
+                ? 'Месяц повтора'
+                : 'Replay month'
+          }
+          aria-valuetext={candidates[index] ? formatMonthYear(locale, candidates[index].month) : ''}
           onPointerDown={(event) => {
             drag.current = { origin: getFrame?.().timeMs ?? timeMs, value }
             event.currentTarget.setPointerCapture?.(event.pointerId)
-            seek(value, 'preview')
+            seek(at(value), 'preview')
           }}
           onChange={(event) =>
             change(Number(event.currentTarget.value), drag.current ? 'preview' : 'commit')

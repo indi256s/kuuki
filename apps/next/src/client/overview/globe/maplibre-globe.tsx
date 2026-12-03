@@ -9,6 +9,7 @@ import type {
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -27,11 +28,11 @@ import { FlightPlane, interpolatePosition, unwrapArcCoordinates } from '../../ma
 import { resolveColor } from '../../maps/resolve-color'
 import { attachGlobeGestures } from './gestures'
 import { RouteCard, type GlobeRouteCard } from './route-card'
-import { PLANE_MS, type TimelineItem } from './replay'
+import { PLANE_MS, replayVisits, type TimelineItem } from './replay'
 import type { useReplay } from './use-replay'
 import type { createUIBus } from '../store/ui-bus'
 import { isLand, type GlobeLand } from './atlas'
-import { GLOBE_ZOOM_RANGE, globeZoom } from './camera'
+import { GLOBE_ZOOM_RANGE, globeZoom, restCenter } from './camera'
 import {
   addGroundCities,
   addGroundLines,
@@ -84,6 +85,12 @@ const layers = [
   'globe-microstate-dots',
   'globe-route-casing',
   'globe-airport-labels',
+  'globe-visit-contour',
+]
+const weakBucket = (bucket: ExpressionSpecification): ExpressionSpecification => [
+  'all',
+  ['>=', bucket, 1],
+  ['<=', bucket, 3],
 ]
 const routeWidth: ExpressionSpecification = [
   'interpolate',
@@ -291,6 +298,15 @@ function GlobeLayers({
         source: sources[0],
         paint: { 'fill-opacity': ['case', ['boolean', ['feature-state', 'ghost'], false], 1, 0] },
       })
+      map.addLayer({
+        id: layers[8],
+        type: 'line',
+        source: sources[0],
+        paint: {
+          'line-width': 1,
+          'line-opacity': ['case', weakBucket(['to-number', ['feature-state', 'bucket'], 0]), 1, 0],
+        },
+      })
       addGroundLines(map)
       map.addLayer({
         id: layers[6],
@@ -325,7 +341,12 @@ function GlobeLayers({
         id: layers[5],
         type: 'circle',
         source: sources[3],
-        paint: { 'circle-radius': 3, 'circle-opacity': ['get', 'opacity'] },
+        paint: {
+          'circle-radius': 3,
+          'circle-opacity': ['get', 'opacity'],
+          'circle-stroke-width': ['case', weakBucket(['get', 'bucket']), 1, 0],
+          'circle-stroke-opacity': ['get', 'opacity'],
+        },
       })
       addGroundCities(map)
       map.addLayer({
@@ -410,17 +431,9 @@ function GlobeLayers({
       token(BUCKET_TOKENS[4]),
       token('--map-land'),
     ]
-    const visits = new Map(props.globe.countries.map((country) => [country.code, country.visits])),
-      ghosts = new Set(props.globe.ghostCountries)
-    for (const feature of land?.features ?? []) {
-      const id = String(feature.id ?? feature.properties?.id)
-      map.setFeatureState(
-        { source: sources[0], id },
-        { bucket: visitBucket(visits.get(id) ?? 0), ghost: ghosts.has(id) },
-      )
-    }
     map.setPaintProperty(layers[0], 'fill-color', bucket(['feature-state', 'bucket']))
     map.setPaintProperty(layers[0], 'fill-outline-color', token('--map-border'))
+    map.setPaintProperty(layers[8], 'line-color', token('--heat-contour'))
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 8
     const context = canvas.getContext('2d')
@@ -450,6 +463,7 @@ function GlobeLayers({
     map.setPaintProperty(layers[4], 'circle-color', token('--globe-route'))
     map.setPaintProperty(layers[4], 'circle-stroke-color', token('--globe-route-casing'))
     map.setPaintProperty(layers[5], 'circle-color', bucket(['get', 'bucket']))
+    map.setPaintProperty(layers[5], 'circle-stroke-color', token('--heat-contour'))
     map.setPaintProperty(layers[7], 'text-color', token('--text'))
     map.setPaintProperty(layers[7], 'text-halo-color', token('--surface'))
   }, [
@@ -459,6 +473,30 @@ function GlobeLayers({
     props.globe.ghostCountries,
     props.filter.makers,
     themeRevision,
+  ])
+  const totals = props.still || !props.timeline.length
+  useEffect(() => {
+    if (!map || !land || !map.getSource(sources[0])) return
+    const visits = totals
+      ? new Map(props.globe.countries.map((country) => [country.code, country.visits]))
+      : replayVisits(props.globe.countries, props.timeline, props.replay.arcs, props.airports)
+    const ghosts = new Set(props.globe.ghostCountries)
+    for (const feature of land.features) {
+      const id = String(feature.id ?? feature.properties?.id)
+      const next = { bucket: visitBucket(visits.get(id) ?? 0), ghost: ghosts.has(id) }
+      const now = map.getFeatureState({ source: sources[0], id })
+      if (now.bucket !== next.bucket || now.ghost !== next.ghost)
+        map.setFeatureState({ source: sources[0], id }, next)
+    }
+  }, [
+    map,
+    land,
+    props.globe.countries,
+    props.globe.ghostCountries,
+    props.timeline,
+    props.replay.arcs,
+    props.airports,
+    totals,
   ])
   useEffect(() => {
     if (!map || !ready || !land) return
@@ -480,10 +518,9 @@ function GlobeLayers({
           .map((item) => routeKey(item.origin, item.destination)),
       ),
     ]
-    const lit: ExpressionSpecification | boolean =
-      props.reduced || props.still || !props.timeline.length
-        ? true
-        : ['in', ['get', 'key'], ['literal', revealed]]
+    const lit: ExpressionSpecification | boolean = totals
+      ? true
+      : ['in', ['get', 'key'], ['literal', revealed]]
     map.setPaintProperty(layers[2], 'line-opacity', [
       'case',
       ['!', ['get', 'selected']],
@@ -500,28 +537,39 @@ function GlobeLayers({
       1,
       0,
     ])
-  }, [map, land, props.timeline, props.replay.arcs, props.reduced, props.still])
+  }, [map, land, props.timeline, props.replay.arcs, totals])
   const framing = useRef({ groundPoints })
   useEffect(() => {
     framing.current = { groundPoints }
   }, [groundPoints])
+  const framed = useRef<LibreMap | null>(null)
   useEffect(() => {
     if (!map || !ready || !props.active) return
     const { globe, travelScope, reduced } = latest.current
-    const center = globe.centroid
-      ? ([globe.centroid.lon, globe.centroid.lat] as [number, number])
-      : ([0, 0] as [number, number])
+    const instant = reduced || framed.current !== map
+    framed.current = map
+    const center: [number, number] = globe.centroid
+      ? [globe.centroid.lon, globe.centroid.lat]
+      : restCenter(new Date().getTimezoneOffset())
     const bounds = travelScope === 'ground' ? groundBounds(framing.current.groundPoints) : null
-    if (bounds) fitGround(map, bounds, reduced)
-    else moveCamera(map, center, reduced)
+    if (bounds) fitGround(map, bounds, instant)
+    else moveCamera(map, center, instant)
     let moved = false
+    let settling = !instant && !bounds
+    const settle = () => {
+      settling = false
+    }
+    if (settling) map.once('moveend', settle)
     const touch = (event: { originalEvent?: unknown }) => {
       if (event.originalEvent) moved = true
     }
     const resize = () => {
       if (!latest.current.isCurrent()) return
+      const interrupted = settling
+      settling = false
       setZoomLimits(map)
       if (!moved && bounds) fitGround(map, bounds, true)
+      else if (!moved && interrupted) map.jumpTo({ center, zoom: fitZoom(map, center[1]) })
       else if (!moved) map.jumpTo({ zoom: fitZoom(map, map.getCenter().lat) })
       else
         map.jumpTo({ zoom: Math.max(map.getMinZoom(), Math.min(map.getZoom(), map.getMaxZoom())) })
@@ -529,14 +577,20 @@ function GlobeLayers({
     map.on('movestart', touch)
     map.on('resize', resize)
     return () => {
+      map.off('moveend', settle)
       map.off('movestart', touch)
       map.off('resize', resize)
     }
   }, [map, ready, props.active])
   useEffect(() => {
-    if (!map || !ready || !props.active) return
-    attachGlobeGestures(map, props.fullscreen, window.matchMedia('(pointer: coarse)').matches)
-  }, [map, ready, props.fullscreen, props.active])
+    if (!map || !ready || !props.active || !host.current) return
+    return attachGlobeGestures(
+      map,
+      host.current,
+      props.fullscreen,
+      window.matchMedia('(pointer: coarse)').matches,
+    )
+  }, [map, ready, props.fullscreen, props.active, host])
   useEffect(() => {
     if (!map || !land || !map.getSource(sources[1]) || !props.active) return
     let lastFocus: string | null = null
@@ -675,8 +729,13 @@ function fitGround(map: LibreMap, bounds: Bounds, reduced: boolean) {
     easing: easeInOut,
   })
 }
+const KEYBOARD = {
+  en: { label: 'Globe', keys: 'Arrow keys turn the globe. Plus and minus zoom in and out.' },
+  ru: { label: 'Глобус', keys: 'Стрелки поворачивают глобус. Плюс и минус меняют масштаб.' },
+}
 export function MaplibreGlobe(props: MaplibreGlobeProps) {
   const host = useRef<HTMLDivElement>(null)
+  const keys = useId()
   const [choice, setChoice] = useState<{ filter: OverviewFilter; route: GlobeRouteCard } | null>(
     null,
   )
@@ -694,6 +753,7 @@ export function MaplibreGlobe(props: MaplibreGlobeProps) {
         locale={props.locale}
         className="globe-map-canvas"
         onError={props.onError}
+        keyboard={{ label: KEYBOARD[props.locale].label, describedBy: keys }}
       >
         <GlobeLayers
           props={props}
@@ -702,6 +762,9 @@ export function MaplibreGlobe(props: MaplibreGlobeProps) {
           selectedRoute={selected?.key ?? null}
         />
       </MapCanvas>
+      <span id={keys} className="sr-only">
+        {KEYBOARD[props.locale].keys}
+      </span>
       {selected && props.active && (
         <RouteCard
           route={selected}

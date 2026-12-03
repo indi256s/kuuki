@@ -1,14 +1,19 @@
 'use client'
 
-import { formatCount, formatNumber, type Locale } from '../../../../lib/format'
+import { formatCount, formatNumber, noBreak, type Locale } from '../../../../lib/format'
 import { fill, forms, t } from '../../copy'
 import { useOverview } from '../../store/overview-context'
 import './below.css'
 
 export const copy = (locale: Locale, en: string, ru: string) => t({ en, ru }, locale)
 export const number = (locale: Locale, value: number) => formatNumber(locale, value)
-export const flights = (locale: Locale, value: number) => formatCount(locale, value, forms.flights)
+export const flights = (locale: Locale, value: number) =>
+  noBreak(formatCount(locale, value, forms.flights))
 export const percent = (value: number) => `${Math.round(value * 100)}%`
+export const shareBase = (locale: Locale, scoped: boolean) =>
+  scoped
+    ? copy(locale, 'of flights in this selection', 'перелётов в выборке')
+    : copy(locale, 'of your flights', 'ваших перелётов')
 export function CoverageNote({
   have,
   total,

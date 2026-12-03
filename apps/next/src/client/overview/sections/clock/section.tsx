@@ -6,8 +6,8 @@ import { Button } from '../../../ui/button'
 import { StageColumns, type StageTick } from '../../charts/stage-columns'
 import { LazyChart } from '../../charts/lazy-chart'
 import type { ChartPoint } from '../../charts/kuuki-chart'
-import { formatCount } from '../../../../lib/format'
-import { fill } from '../../copy'
+import { formatCount, noBreak } from '../../../../lib/format'
+import { S, fill, t } from '../../copy'
 import { IsoFigure } from '../../iso/iso-figure'
 import { clock } from '../../iso/clock'
 import { ChapterCard } from '../../layout/chapter-card'
@@ -16,7 +16,7 @@ import { useReading } from '../../layout/use-reading'
 import { useOverview } from '../../store/overview-context'
 import type { Span } from '../registry'
 import { copy, number, percent } from '../rankings/display'
-import { departures, hhmm } from './departure'
+import { departureForms, departures, hhmm } from './departure'
 import '../../iso/clock.css'
 
 type Row = { key: string; hour: number; flights: number; arrivals: number }
@@ -30,15 +30,6 @@ const ticksFor = (hour: number | null): StageTick[] =>
     .sort((a, b) => a - b)
     .map((index) => ({ index, text: pad(index) }))
 
-const departureForms = {
-  en: { one: '{count} departure', other: '{count} departures' },
-  ru: {
-    one: '{count} вылет',
-    few: '{count} вылета',
-    many: '{count} вылетов',
-    other: '{count} вылета',
-  },
-}
 const arrivalForms = {
   en: { one: '{count} arrival', other: '{count} arrivals' },
   ru: {
@@ -92,28 +83,24 @@ export function Section({ span }: { span: Span }) {
     : []
   const peak = data ? data.peakHour : null
   const timed = data ? data.withDepartureTime : 0
+  const mirrored = !!data && data.withArrivalTime > 0
   const filled = rows.filter((row) => row.flights > 0 || row.arrivals > 0)
-  const busiest = peak ? hourKey(peak.hour) : null
-  const keys = [
+  const cycle = [
+    ...(peak ? ['busiest'] : []),
     ...(earliest ? ['earliest'] : []),
     ...(latest ? ['latest'] : []),
-    ...filled.map((row) => hourKey(row.hour)),
   ]
-  const r = useReading(keys, earliest ? 'earliest' : busiest)
-  const cycle = [
-    ...new Set(
-      [earliest ? 'earliest' : null, latest ? 'latest' : null, busiest].filter(
-        (key): key is string => key !== null,
-      ),
-    ),
-  ]
+  const keys = [...cycle, ...filled.map((row) => hourKey(row.hour))]
+  const r = useReading(keys, peak ? 'busiest' : earliest ? 'earliest' : null)
   const reading = r.reading
   const record = reading === 'earliest' ? earliest : reading === 'latest' ? latest : null
   const hour = record
     ? Math.floor(record.depMinute / 60)
-    : reading && /^h\d\d$/.test(reading)
-      ? Number(reading.slice(1))
-      : null
+    : reading === 'busiest'
+      ? (peak?.hour ?? null)
+      : reading && /^h\d\d$/.test(reading)
+        ? Number(reading.slice(1))
+        : null
   const time = record ? hhmm(record.depMinute) : hour !== null ? hhmm(hour * 60) : null
   const state = !scope || !all ? 'loading' : data ? 'ready' : 'empty'
   const slots = useMorph(state === 'ready' && time ? time : BLANK, r.picked)
@@ -121,14 +108,17 @@ export function Section({ span }: { span: Span }) {
   const only = (facet: 'depHours' | 'arrHours', value: number) => {
     if (isCurrent()) actions.add(facet, value)
   }
-  const title = copy(
-    locale,
-    'Departures ↑ · arrivals ↓ · local time',
-    'Вылеты ↑ · прилёты ↓ · по местному времени',
-  )
+  const title = mirrored
+    ? copy(
+        locale,
+        'Departures ↑ · arrivals ↓ · local time',
+        'Вылеты ↑ · прилёты ↓ · по местному времени',
+      )
+    : copy(locale, 'Departures by hour · local time', 'Вылеты по часам · по местному времени')
   const deps = (count: number) => formatCount(locale, count, departureForms)
   const arrs = (count: number) => formatCount(locale, count, arrivalForms)
-  const counts = (item: Row) => `${deps(item.flights)}, ${arrs(item.arrivals)}`
+  const counts = (item: Row) =>
+    mirrored ? `${deps(item.flights)}, ${arrs(item.arrivals)}` : deps(item.flights)
   const points: ChartPoint<Row>[] = rows.map((row) => ({
     key: row.key,
     datum: row,
@@ -153,7 +143,7 @@ export function Section({ span }: { span: Span }) {
       reading === 'earliest'
         ? copy(locale, 'Earliest departure', 'Самый ранний вылет')
         : copy(locale, 'Latest departure', 'Самый поздний вылет'),
-      `${record.origin} → ${record.destination}`,
+      noBreak(`${record.origin} → ${record.destination}`),
       peak &&
         copy(
           locale,
@@ -225,13 +215,22 @@ export function Section({ span }: { span: Span }) {
             : null,
       }}
       rollValue={r.picked}
+      onClear={r.clear}
       chart={{
         table: {
           caption: title,
           columns: [
             { key: 'key', label: copy(locale, 'Hour', 'Час') },
             { key: 'flights', label: copy(locale, 'Departures', 'Вылеты'), numeric: true },
-            { key: 'arrivals', label: copy(locale, 'Arrivals', 'Прилёты'), numeric: true },
+            ...(mirrored
+              ? [
+                  {
+                    key: 'arrivals',
+                    label: copy(locale, 'Arrivals', 'Прилёты'),
+                    numeric: true,
+                  },
+                ]
+              : []),
           ],
           rows: [...rows],
         },
@@ -243,9 +242,9 @@ export function Section({ span }: { span: Span }) {
                 span={span}
                 points={points}
                 value={(point) => point.datum.flights}
-                below={(point) => point.datum.arrivals}
-                format={(point) => String(point.datum.flights)}
-                formatBelow={(point) => String(point.datum.arrivals)}
+                below={mirrored ? (point) => point.datum.arrivals : undefined}
+                format={(point) => number(locale, point.datum.flights)}
+                formatBelow={mirrored ? (point) => number(locale, point.datum.arrivals) : undefined}
                 selectedKey={hour === null ? null : pad(hour)}
                 appliedKeys={[
                   ...new Set([...(filter.depHours ?? []), ...(filter.arrHours ?? [])]),
@@ -309,16 +308,18 @@ export function Section({ span }: { span: Span }) {
                     { n: number(locale, data.withDepartureTime), m: number(locale, data.total) },
                   )
                 : null,
-              data.withArrivalTime !== data.withDepartureTime
-                ? fill(
-                    copy(
-                      locale,
-                      'Based on {n} of {m} flights with arrival times',
-                      'По {n} из {m} перелётов с временем прилёта',
-                    ),
-                    { n: number(locale, data.withArrivalTime), m: number(locale, data.total) },
-                  )
-                : null,
+              data.withArrivalTime === 0
+                ? copy(locale, 'No arrival times recorded', 'Время прилёта не указано')
+                : data.withArrivalTime !== data.withDepartureTime
+                  ? fill(
+                      copy(
+                        locale,
+                        'Based on {n} of {m} flights with arrival times',
+                        'По {n} из {m} перелётов с временем прилёта',
+                      ),
+                      { n: number(locale, data.withArrivalTime), m: number(locale, data.total) },
+                    )
+                  : null,
             ]
               .filter(Boolean)
               .join(' · ') || null
@@ -340,7 +341,7 @@ export function Section({ span }: { span: Span }) {
               if (isCurrent()) actions.clear()
             }}
           >
-            {copy(locale, 'Clear filter', 'Сбросить фильтр')}
+            {t(S.clearFilters, locale)}
           </Button>
         ),
       }}

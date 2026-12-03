@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { SectionId } from '@kuuki/shared/overview/prefs'
 import { ChevronLeft, ChevronRight, MoreHorizontal, SlidersHorizontal } from '@keyline-icons/react'
 import { Sheet } from '../../ui/sheet'
@@ -16,6 +16,7 @@ import type { FilterFacet } from '../filters/chip-label'
 import { useAppliedFacets } from '../filters/use-applied-facets'
 import { FilterPanel } from '../filters/filter-panel'
 import { ChapterContext, SHEET_ACTIVE, SHEET_IDLE } from '../layout/chapter-context'
+import { leaveEscapeToCard } from '../layout/chapter-card'
 import { useChapterTrack } from './chapter-motion'
 import './mobile.css'
 
@@ -43,6 +44,8 @@ export function SectionSheet({
     order,
     onNavigate,
   })
+  const [headingBox, setHeadingBox] = useState<HTMLSpanElement | null>(null)
+  useTitleRow(headingBox, order.map((id) => t(SECTIONS[id].title, locale)).join('\n'))
   const index = shown ? order.indexOf(shown) : -1
   const entry = openId && shown && index >= 0 ? SECTIONS[shown] : null
   const openIndex = openId ? order.indexOf(openId) : -1
@@ -72,12 +75,16 @@ export function SectionSheet({
         if (!open) onClose()
       }}
       className="ov3-section-sheet"
+      onEscapeKeyDown={leaveEscapeToCard}
       onCloseAutoFocus={onCloseAutoFocus}
       closeLabel={t({ en: 'Close', ru: 'Закрыть' }, locale)}
       title={
-        <span className="ov3-sheet-heading">
+        <span ref={setHeadingBox} className="ov3-sheet-heading">
           <span ref={heading} className="ov3-sheet-title">
-            <span className="ov3-sheet-name">{title}</span>
+            <span className="ov3-sheet-name">
+              {title}
+              <span className="ov3-sheet-comma">,</span>
+            </span>{' '}
             <span className="ov3-sheet-position">
               {t({ en: `${position} of ${count}`, ru: `${position} из ${count}` }, locale)}
             </span>
@@ -190,6 +197,45 @@ export function SectionSheet({
   )
 }
 
+function useTitleRow(heading: HTMLElement | null, titles: string) {
+  useLayoutEffect(() => {
+    const header = heading?.closest<HTMLElement>('.ui-panel-header')
+    if (!heading || !header || typeof ResizeObserver !== 'function') return
+    const words = titles.split(/\s+/).filter(Boolean)
+    const fit = () => {
+      header.removeAttribute('data-title-row')
+      const room = heading.getBoundingClientRect().width
+      const sample = document.createElement('span')
+      sample.className = 'ov3-sheet-name'
+      sample.style.position = 'absolute'
+      sample.style.visibility = 'hidden'
+      sample.style.whiteSpace = 'pre'
+      heading.appendChild(sample)
+      const widest = Math.max(
+        0,
+        ...words.map((word) => {
+          sample.textContent = word
+          return sample.getBoundingClientRect().width
+        }),
+      )
+      sample.remove()
+      if (widest > room + 0.5) header.setAttribute('data-title-row', '')
+    }
+    fit()
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(fit)
+    })
+    observer.observe(header)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      header.removeAttribute('data-title-row')
+    }
+  }, [heading, titles])
+}
+
 function SheetFilterRow() {
   const { locale, isCurrent } = useOverview()
   const facets = useAppliedFacets()
@@ -212,6 +258,8 @@ function SheetFilterRow() {
               <Chip
                 label={label}
                 swatch={swatch}
+                popup="dialog"
+                expanded={panel?.facet === facet}
                 onOpen={() =>
                   open(
                     row.current?.querySelector<HTMLElement>(
@@ -230,6 +278,8 @@ function SheetFilterRow() {
             <button
               type="button"
               className="ui-chip-body"
+              aria-haspopup="dialog"
+              aria-expanded={!!panel && !panel.facet}
               onClick={(event) => open(event.currentTarget)}
             >
               <SlidersHorizontal size={16} aria-hidden="true" />

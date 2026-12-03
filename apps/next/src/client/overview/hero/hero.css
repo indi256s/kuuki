@@ -40,7 +40,6 @@
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .ov3-hero-panel[data-scope='ground'] .ov3-hero-lead dd {
@@ -84,7 +83,6 @@
   font-size: 2rem;
   line-height: 1.125;
   letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .ov3-hero-unit {
@@ -237,6 +235,7 @@
 .ov3-next-route {
   font: 500 0.9375rem/1.25rem var(--font-mono);
   color: var(--text);
+  white-space: nowrap;
 }
 .ov3-next-details,
 .ov3-next-more {

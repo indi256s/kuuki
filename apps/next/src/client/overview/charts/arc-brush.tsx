@@ -11,6 +11,7 @@ export type ArcBrushProps = {
   onCommit: (value: readonly [number, number]) => void
   fromLabel: string
   toLabel: string
+  formatValue?: (epoch: number) => string
   points?: readonly { x: number; y: number }[]
   width?: number
   height?: number
@@ -35,6 +36,7 @@ export function ArcBrush({
   onCommit,
   fromLabel,
   toLabel,
+  formatValue = day,
   points = [],
   width: fixedWidth,
   height = 80,
@@ -106,7 +108,7 @@ export function ArcBrush({
             key={index}
             type="range"
             aria-label={label}
-            aria-valuetext={day(value[index])}
+            aria-valuetext={formatValue(value[index])}
             style={{ zIndex: (index === 0) === startOnTop ? 2 : 1 }}
             min={bounds[0]}
             max={bounds[1]}

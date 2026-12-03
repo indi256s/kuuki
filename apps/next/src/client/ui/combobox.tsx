@@ -132,6 +132,25 @@ export function useListClaimsEscape(open: boolean, close: () => void) {
   }, [open])
 }
 
+function scrollerOf(node: Element) {
+  for (let parent = node.parentElement; parent; parent = parent.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(parent).overflowY)) return parent
+  return null
+}
+
+export function revealOption(option: HTMLElement | null) {
+  if (!option?.scrollIntoView) return
+  option.scrollIntoView({ block: 'nearest' })
+  let pinned = option.parentElement?.previousElementSibling ?? null
+  while (pinned && getComputedStyle(pinned).position !== 'sticky')
+    pinned = pinned.previousElementSibling
+  const scroller = pinned && scrollerOf(pinned)
+  if (!pinned || !scroller) return
+  const room = parseFloat(getComputedStyle(option).scrollMarginTop) || 0
+  const hidden = pinned.getBoundingClientRect().bottom + room - option.getBoundingClientRect().top
+  if (hidden > 0) scroller.scrollTop -= hidden
+}
+
 export function ChoiceOptions({
   id,
   label,
@@ -163,9 +182,7 @@ export function ChoiceOptions({
       <ul id={`${id}-list`} role="listbox" aria-label={label}>
         {matches.map((choice, index) => (
           <li
-            ref={
-              index === active ? (node) => node?.scrollIntoView?.({ block: 'nearest' }) : undefined
-            }
+            ref={index === active ? revealOption : undefined}
             key={choice.code}
             id={`${id}-option-${index}`}
             role="option"
@@ -632,6 +649,7 @@ export function AsyncCombobox<T>({
         <ul id={`${id}-list`} role="listbox" aria-label={label}>
           {options.map((option, index) => (
             <li
+              ref={index === current ? revealOption : undefined}
               key={option.key}
               id={`${id}-option-${index}`}
               role="option"

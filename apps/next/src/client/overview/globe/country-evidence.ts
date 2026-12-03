@@ -1,22 +1,10 @@
 import { matches, rowCountries } from '@kuuki/shared/overview/filter'
 import type { OverviewFilter, OverviewPayload } from '@kuuki/shared/overview/model'
-import { REGION_KEYS, type RegionKey } from '@kuuki/shared/theme/palette'
 
 export type CountryEvidence = { code: string; value: number }
 export type RegionEvidence = { region: string; value: number; countries: CountryEvidence[] }
 
 export const UNKNOWN_REGION = 'unknown'
-export type RegionRole = RegionKey | typeof UNKNOWN_REGION
-const AMERICAS = new Set(['north-america', 'south-america', 'central-america', 'caribbean'])
-
-export function regionKey(code: string | null | undefined): RegionRole {
-  const key = code?.trim().toLowerCase() ?? ''
-  return (REGION_KEYS as readonly string[]).includes(key)
-    ? (key as RegionKey)
-    : AMERICAS.has(key)
-      ? 'americas'
-      : UNKNOWN_REGION
-}
 
 export function countryEvidence(
   payload: OverviewPayload,

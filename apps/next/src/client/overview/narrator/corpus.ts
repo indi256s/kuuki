@@ -61,16 +61,16 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
   ],
   'records:longest-distance': [
     {
-      en: 'Your distance record: {origin}–{destination}, {km} km. A long line on the map.',
-      ru: '{origin}–{destination}: {km} км. Самая длинная линия на карте.',
+      en: 'Your distance record: {origin}\u00a0→\u00a0{destination}, {km} km. A long line on the map.',
+      ru: '{origin}\u00a0→\u00a0{destination}: {km} км. Самая длинная линия на карте.',
     },
     {
-      en: '{origin}–{destination} leads this view by distance: {km} km. Geography was thorough.',
-      ru: 'Дальше всего — {origin}–{destination}, {km} км. Основательно.',
+      en: '{origin}\u00a0→\u00a0{destination} leads this view by distance: {km} km. Geography was thorough.',
+      ru: 'Дальше всего — {origin}\u00a0→\u00a0{destination}, {km} км. Основательно.',
     },
     {
-      en: 'The longest route here is {origin}–{destination}: {km} km. Filed under distance.',
-      ru: 'Самый длинный маршрут — {origin}–{destination}, {km} км. Зафиксировано.',
+      en: 'The longest route here is {origin}\u00a0→\u00a0{destination}: {km} km. Filed under distance.',
+      ru: 'Самый длинный маршрут — {origin}\u00a0→\u00a0{destination}, {km} км. Зафиксировано.',
     },
   ],
   'records:busiest-year': [
@@ -173,8 +173,8 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
   ],
   'crossings:continent-majority': [
     {
-      en: '{percent}% of flights start or end on the same continent. The rest of the tray is for visits.',
-      ru: '{percent}% перелётов начинаются или заканчиваются на одном континенте. Остальные — для визитов.',
+      en: '{percent}% of flights take off or land on your main continent. The rest of the tray is for visits.',
+      ru: '{percent}% перелётов начинаются или заканчиваются на вашем основном континенте. Остальные — для визитов.',
     },
     {
       en: 'One continent is on {percent}% of flights. The others get the occasional turn.',
@@ -299,16 +299,16 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
   ],
   'crossings:zones': [
     {
-      en: 'Hourly UTC bins: {zones} used, {left} empty. The endpoints submitted their hours.',
-      ru: 'Часовых бинов UTC: {zones}, пустых: {left}. Аэропорты сдали показания.',
+      en: 'Your airports set their clocks to {zones} different hours. The other {left} have not met you yet.',
+      ru: 'Часовых поясов в ваших аэропортах: {zones}, не охвачено: {left}. Работа продолжается.',
     },
     {
-      en: 'Endpoint UTC bins: {zones} filled, {left} empty. The clock face keeps score.',
-      ru: 'UTC по аэропортам: бинов {zones}, пустых {left}. Циферблат ведёт учёт.',
+      en: 'Time zones among your airports: {zones}, with {left} to go. The clock face keeps score.',
+      ru: 'Часовых поясов по аэропортам: {zones}, осталось: {left}. Циферблат ведёт учёт.',
     },
     {
-      en: 'Hourly endpoint bins: {zones} occupied, {left} vacant. Space on the clock remains.',
-      ru: 'Часовых бинов по аэропортам: {zones}, пустых: {left}. На циферблате есть место.',
+      en: 'Your airports cover {zones} time zones and skip {left}. Space on the clock remains.',
+      ru: 'Поясов в ваших аэропортах: {zones}, свободных: {left}. На циферблате есть место.',
     },
   ],
   'crossings:no-equator': [
@@ -341,15 +341,15 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
   ],
   'manufacturers:unknown': [
     {
-      en: 'Unknown-maker count: {unknown}; total flights here: {total}. The aircraft has left a blank field.',
+      en: 'Flights with no known maker: {unknown} of {total}. The aircraft left that field blank.',
       ru: 'Производитель неизвестен: {unknown} из {total}. Графа пустует.',
     },
     {
-      en: 'Unknown-maker flights: {unknown}; view total: {total}. A gap in the filing.',
+      en: 'Maker unknown: {unknown} of {total}. A gap in the filing.',
       ru: 'Без производителя: {unknown} из {total}. Пробел в ведомости.',
     },
     {
-      en: 'Unknown-maker count in this view: {unknown}; total flights: {total}. Classification is not established.',
+      en: 'No maker on record: {unknown} of {total}. Enquiries continue.',
       ru: 'Производитель не установлен: {unknown} из {total}. Выясняется.',
     },
   ],
@@ -369,15 +369,15 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
   ],
   'fleet:narrow-majority': [
     {
-      en: 'Mostly narrowbodies among known body types: {narrow} of {known}; all flights here: {total}. Classification has limits.',
+      en: 'Mostly narrowbodies: {narrow} of {known} with a known body type; all flights: {total}. The rest kept quiet.',
       ru: 'Узкофюзеляжные: {narrow} из {known}, всего {total}. Пустые графы воздержались.',
     },
     {
-      en: 'Narrowbodies hold the known-body majority: {narrow} of {known}, from {total} total flights. The blanks abstained.',
+      en: 'Narrowbodies are the majority: {narrow} of {known} with a known body type, {total} in all. The blanks abstained.',
       ru: 'Большинство — узкофюзеляжные: {narrow} из {known}, всего {total}.',
     },
     {
-      en: 'Your narrowbody count is {narrow} out of {known} classified flights; view total {total}. A majority with a stated denominator.',
+      en: 'Single aisle: {narrow} of {known} with a known body type, {total} in all. Plenty of elbows.',
       ru: 'Один проход: {narrow} из {known}, всего {total}. Много локтей.',
     },
   ],
@@ -387,17 +387,17 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
       ru: 'Среди лидеров — {family}: перелётов {count}. Знакомая техника.',
     },
     {
-      en: '{family} is the displayed top family: flights {count}. The family file is substantial.',
+      en: '{family} is the top family: flights {count}. The family file is substantial.',
       ru: 'Ведущее семейство — {family}: перелётов {count}. Внесено в записи.',
     },
     {
-      en: 'Your top-family tile names {family}: flights {count}. A name entered in the records.',
+      en: 'The top family is {family}: flights {count}. A name entered in the records.',
       ru: '{family}: перелётов {count}. Семейство на виду.',
     },
   ],
   'fleet:untyped': [
     {
-      en: 'Missing aircraft designations: {untyped}; total flights here: {total}. The fleet list has blanks.',
+      en: 'Flights with no aircraft type: {untyped} of {total}. The fleet list has blanks.',
       ru: 'Без типа самолёта: {untyped} из {total}. В списке флота пробелы.',
     },
     {
@@ -405,7 +405,7 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
       ru: 'Самолёт не указан: {untyped} из {total}.',
     },
     {
-      en: 'Your fleet view’s untyped count is {untyped} out of {total} flights. The missing field is still missing.',
+      en: 'Aircraft type missing: {untyped} of {total}. The missing field is still missing.',
       ru: 'Перелётов без типа: {untyped} из {total}. Пустая графа пока пуста.',
     },
   ],
@@ -733,15 +733,15 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
   ],
   'rhythm:every-july': [
     {
-      en: 'Flights every July from {from} through {to} in this view: {years} years. The calendar has a standing appointment.',
+      en: 'Flights every July from {from} through {to}: {years} years. The calendar has a standing appointment.',
       ru: 'Каждый июль {from}–{to} — с перелётами. Лет подряд: {years}.',
     },
     {
-      en: 'Each July in the scoped {from}–{to} span has flights: {years} years. Recurrence documented.',
+      en: 'Every July from {from} to {to} has flights: {years} years. Recurrence documented.',
       ru: '{from}–{to}: перелёты в каждом июле, лет: {years}. Традиция.',
     },
     {
-      en: 'Your July cells are active throughout {from}–{to}: {years} years. A pattern with annual evidence.',
+      en: 'July never misses, {from}–{to}: {years} years. A pattern, renewed annually.',
       ru: 'Июль без пропусков с {from} по {to}, лет: {years}. Календарь в курсе.',
     },
   ],
@@ -757,6 +757,20 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
     {
       en: '{from} to {to}, flightless. Months the passport rested: {months}.',
       ru: 'Без перелётов: {from} — {to}, {months} мес. Паспорт отдохнул.',
+    },
+  ],
+  'rhythm:gap-month': [
+    {
+      en: 'Nothing took off in {month}. No pause on file runs longer.',
+      ru: '{month}: ни одного вылета. Перерывов длиннее не зафиксировано.',
+    },
+    {
+      en: 'Quiet spell: {month}. The suitcase never got fully unpacked.',
+      ru: 'Затишье пришлось на {month} — чемодан распаковать не успели.',
+    },
+    {
+      en: '{month} went flightless. The passport was back at work the month after.',
+      ru: '{month} — без перелётов. В следующем месяце паспорт вернулся к работе.',
     },
   ],
   'rhythm:pooled-month': [
@@ -803,44 +817,58 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
   ],
   'rankings:tbilisi-half': [
     {
-      en: 'Tbilisi’s endpoint count is {count}, half your flight total of {flights} here. A prominent entry.',
-      ru: 'Тбилиси: отметок {count}, перелётов {flights}. Ровно половина.',
+      en: 'Tbilisi visits: {count}; flights: {flights}. Exactly half.',
+      ru: 'Тбилиси: посещений {count}, перелётов {flights}. Ровно половина.',
     },
     {
-      en: 'Tbilisi endpoint occurrences: {count}; flights in this view: {flights}. Exactly half the flight total.',
+      en: 'Every second flight touches Tbilisi: {count} of {flights}. A prominent entry.',
       ru: 'С Тбилиси связан каждый второй перелёт: {count} из {flights}.',
     },
     {
-      en: 'Your Tbilisi endpoint tally is {count} against {flights} flights. Half the flight total, with the denominator stated.',
-      ru: 'Тбилиси — в {count} из {flights}. Половина, со знаменателем.',
+      en: 'Tbilisi shows up on {count} of {flights} flights. Half, and the sums agree.',
+      ru: 'Тбилиси есть в каждом втором перелёте: {count} из {flights}. Всё сходится.',
     },
   ],
   'rankings:airport-leader': [
     {
-      en: 'A leading airport here is {code}: {count} of {endpoints} endpoint entries. Both ends count.',
-      ru: 'Среди лидеров — {code}: {count} из {endpoints}. Оба конца маршрута.',
+      en: 'A leading airport here is {code}: {count} of {endpoints} airport visits. Both ends of a flight count.',
+      ru: 'Среди лидеров — {code}: посещений {count} из {endpoints}. Считаются и вылеты, и прилёты.',
     },
     {
-      en: '{code} tops the airport list: {count} of {endpoints}. Arrivals and departures both count.',
-      ru: '{code} вверху списка: {count} из {endpoints}. Учтены вылеты и прилёты.',
+      en: '{code} tops the airport list: {count} of {endpoints} visits. Arrivals and departures both count.',
+      ru: '{code} вверху списка: посещений {count} из {endpoints}. Учтены вылеты и прилёты.',
     },
     {
-      en: '{code} heads the airport list: {count} of {endpoints} endpoint entries. This denominator has both ends.',
-      ru: '{code} лидирует: {count} из {endpoints}. В знаменателе оба конца.',
+      en: '{code} heads the airport list: {count} of {endpoints} airport visits. It has seen you coming and going.',
+      ru: '{code} лидирует: посещений {count} из {endpoints}. Здесь вас видели и на вылете, и на прилёте.',
     },
   ],
   'rankings:airline-leader': [
     {
-      en: 'A leading airline here is {code}: flights {count}; recorded-airline total {known}. Blank fields abstain.',
+      en: 'A leading airline here is {code}: {count} of {known} flights with a known airline. Blank fields abstain.',
       ru: 'Среди лидеров — {code}: {count} из {known}. Пустые графы воздержались.',
     },
     {
-      en: '{code} tops your displayed airline list: flights {count}; known-airline total {known}. A count, not a loyalty programme.',
+      en: '{code} tops your airline list: {count} of {known} flights with a known airline. A count, not a loyalty programme.',
       ru: 'Вверху списка — {code}: {count} из {known}. Подсчёт, не программа лояльности.',
     },
     {
-      en: 'Displayed airline leader: {code}; flights: {count}; recorded-airline total: {known}. No membership inferred.',
+      en: '{code} leads the airlines: {count} of {known} flights with a known airline. No membership inferred.',
       ru: 'Лидирует {code}: {count} из {known}. Членство не предполагается.',
+    },
+  ],
+  'rankings:airline-spread': [
+    {
+      en: 'Airlines on file: {airlines}. Loyalty, spread thin.',
+      ru: 'Авиакомпаний в журнале: {airlines}. Лояльность распределена тонким слоем.',
+    },
+    {
+      en: 'Airlines flown: {airlines}. The loyalty cards no longer fit one wallet.',
+      ru: 'Авиакомпаний освоено: {airlines}. Карты лояльности в один кошелёк уже не помещаются.',
+    },
+    {
+      en: 'Carriers tried: {airlines}. The list above keeps the receipts.',
+      ru: 'Перевозчиков испробовано: {airlines}. Список выше всё помнит.',
     },
   ],
   'rankings:new-airline-leader': [
@@ -869,20 +897,6 @@ export const CORPUS: Record<string, [Line, Line, Line]> = {
     {
       en: 'Two carriers, {percent}% of flights. Everyone else is a substitute.',
       ru: 'На двух перевозчиков приходится {percent}%. Прочие — на замене.',
-    },
-  ],
-  'rankings:route-leader': [
-    {
-      en: 'A leading route here is {route}: flights {count}, both directions combined. A well-used line.',
-      ru: '{route}: перелётов {count} в обе стороны. Линия востребована.',
-    },
-    {
-      en: 'Your displayed top route is {route}: flights {count} across both directions. Direction filed separately.',
-      ru: 'Вверху списка — {route}: перелётов {count}. Направления сложены.',
-    },
-    {
-      en: '{route} heads the route list: flights {count}, outbound and return counted together. A recurring connection.',
-      ru: '{route} возглавляет список: перелётов {count}, туда и обратно.',
     },
   ],
   'hero:flights': [

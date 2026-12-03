@@ -60,6 +60,45 @@ export function monthCandidates(
   }
   return months
 }
+export function monthEndMs(
+  timeline: TimelineItem[],
+  candidates: Array<{ month: string; startMs: number }>,
+  index: number,
+  durationMs: number,
+): number {
+  const month = candidates[index]
+  const floor = timeline.reduce(
+    (latest, item) => (item.month === month?.month ? Math.max(latest, item.startMs) : latest),
+    month?.startMs ?? 0,
+  )
+  return (floor + (candidates[index + 1]?.startMs ?? durationMs)) / 2
+}
+export function replayVisits(
+  countries: ReadonlyArray<{ code: string; visits: number }>,
+  timeline: TimelineItem[],
+  arcs: ReadonlySet<string>,
+  airports: Readonly<Record<string, { country?: string | null } | undefined>>,
+): Map<string, number> {
+  const total = new Map<string, number>(),
+    seen = new Map<string, number>()
+  for (const item of timeline) {
+    const revealed = arcs.has(item.key)
+    for (const code of new Set([
+      airports[item.origin]?.country,
+      airports[item.destination]?.country,
+    ])) {
+      if (!code) continue
+      total.set(code, (total.get(code) ?? 0) + item.weight)
+      if (revealed) seen.set(code, (seen.get(code) ?? 0) + item.weight)
+    }
+  }
+  return new Map(
+    countries.map(({ code, visits }) => [
+      code,
+      Math.min(visits, Math.max(0, visits - (total.get(code) ?? 0)) + (seen.get(code) ?? 0)),
+    ]),
+  )
+}
 export function yearTicks(timeline: TimelineItem[], durationMs: number) {
   return monthCandidates(timeline, durationMs)
     .filter((item, index) => index === 0 || item.month.endsWith('-01'))

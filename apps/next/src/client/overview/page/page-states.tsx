@@ -34,7 +34,7 @@ export function FirstRun() {
     </section>
   )
 }
-export function ZeroResult() {
+export function ZeroResult({ onAct }: { onAct?: () => void }) {
   const { actions, locale, scope, filter } = useOverview()
   const ground = scope?.figures.scope === 'ground'
   const facets = useAppliedFacets()
@@ -47,13 +47,9 @@ export function ZeroResult() {
     ...facets.map(({ label }) => label),
   ]
   return (
-    <div className="ov3-zero">
-      {conditions.length ? (
-        <p className="ov3-zero-context">
-          {locale === 'ru' ? 'Ничего не нашлось: ' : 'Nothing matches: '}
-          {conditions.join(' · ')}
-        </p>
-      ) : null}
+    <section className="ov3-zero" aria-labelledby="ov3-zero-title">
+      <h2 id="ov3-zero-title">{t(S.zeroTitle, locale)}</h2>
+      {conditions.length ? <p className="ov3-zero-context">{conditions.join(' · ')}</p> : null}
       {ground ? (
         <p className="narrator">
           {t(
@@ -65,13 +61,24 @@ export function ZeroResult() {
         <Narrator slot="zero" />
       )}
       <div className="ov3-actions">
-        <Button onClick={actions.removeLast}>
+        <Button
+          onClick={() => {
+            onAct?.()
+            actions.removeLast()
+          }}
+        >
           {t({ en: 'Remove last filter', ru: 'Убрать последний фильтр' }, locale)}
         </Button>
-        <Button variant="ghost" onClick={actions.clear}>
-          {t({ en: 'Clear filters', ru: 'Сбросить фильтры' }, locale)}
+        <Button
+          variant="ghost"
+          onClick={() => {
+            onAct?.()
+            actions.clear()
+          }}
+        >
+          {t(S.clearFilters, locale)}
         </Button>
       </div>
-    </div>
+    </section>
   )
 }

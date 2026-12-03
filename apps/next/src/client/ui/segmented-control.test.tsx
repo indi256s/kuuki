@@ -42,6 +42,38 @@ describe('SegmentedControl', () => {
     expect(onChange).toHaveBeenLastCalledWith('system')
   })
 
+  it('gives each option its label once and hands the same text to the weight sizer', () => {
+    render(<SegmentedControl label="Theme" value="dark" options={options} onChange={vi.fn()} />)
+    const radios = screen.getAllByRole('radio')
+    expect(radios.map((radio) => radio.textContent)).toEqual(['Light', 'Dark', 'System'])
+    for (const { label } of options) {
+      const radio = screen.getByRole('radio', { name: label })
+      expect(radio.querySelector('.ui-segment-label')).toHaveAttribute('data-text', label)
+    }
+  })
+
+  it('leaves the sizer empty for a label that is not plain text and keeps an icon outside it', () => {
+    render(
+      <SegmentedControl
+        label="View"
+        value="map"
+        onChange={vi.fn()}
+        options={[
+          {
+            value: 'map',
+            label: <em>Map</em>,
+            icon: <svg data-testid="icon" aria-hidden="true" />,
+          },
+        ]}
+      />,
+    )
+    const radio = screen.getByRole('radio', { name: 'Map' })
+    const sizer = radio.querySelector('.ui-segment-label')
+    expect(sizer).not.toHaveAttribute('data-text')
+    expect(sizer).not.toContainElement(screen.getByTestId('icon'))
+    expect(radio).toContainElement(screen.getByTestId('icon'))
+  })
+
   it('starts undecided with no checked option and the first one reachable', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { globeZoom } from './camera'
+import { globeZoom, restCenter } from './camera'
+
+it('rests on the longitude of the browser time zone at 20°N, clamped to the globe', () => {
+  expect(restCenter(-180)).toEqual([45, 20])
+  expect(restCenter(300)).toEqual([-75, 20])
+  expect(restCenter(-840)).toEqual([180, 20])
+  expect(restCenter(NaN)).toEqual([0, 20])
+})
 
 it('covers the viewport corners, or fits inside its margin, across viewport sizes and camera latitudes', () => {
   const fieldOfView = 36.86989764584402

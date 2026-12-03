@@ -118,9 +118,9 @@ async function fillRoute(locale: Locale, from = 'TBS', to = 'IST') {
   await choose(words[locale].pickTo, to)
 }
 async function typeDate(locale: Locale, value: string) {
-  if (!screen.queryByLabelText(words[locale].date))
+  if (!screen.queryByRole('textbox', { name: words[locale].date }))
     await userEvent.click(screen.getByRole('radio', { name: words[locale].other }))
-  fireEvent.change(screen.getByLabelText(words[locale].date), {
+  fireEvent.change(screen.getByRole('textbox', { name: words[locale].date }), {
     target: { value },
   })
 }
@@ -158,12 +158,15 @@ describe.each(['en', 'ru'] as const)('manual flight (%s)', (locale) => {
     await userEvent.click(screen.getByRole('button', { name: words[locale].save }))
     await waitFor(() => expect(routeRow(locale, 'from')).toHaveFocus())
     await fill(locale)
-    fireEvent.change(screen.getByLabelText(words[locale].date), {
+    fireEvent.change(screen.getByRole('textbox', { name: words[locale].date }), {
       target: { value: '2026-02-30' },
     })
     await userEvent.click(screen.getByRole('button', { name: words[locale].save }))
     expect(mocks.create).not.toHaveBeenCalled()
-    expect(screen.getByLabelText(words[locale].date)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('textbox', { name: words[locale].date })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
   })
 })
 
@@ -541,7 +544,7 @@ describe.each(['ru'] as const)('offline, errors and focus (%s)', (locale) => {
   it('accepts a leap day and rejects the same day in a common year', async () => {
     render(<FlightForm ownerId="a" locale={locale} />)
     await fill(locale)
-    fireEvent.change(screen.getByLabelText(words[locale].date), {
+    fireEvent.change(screen.getByRole('textbox', { name: words[locale].date }), {
       target: { value: locale === 'ru' ? '29.02.2025' : '02/29/2025' },
     })
     await userEvent.click(screen.getByRole('button', { name: words[locale].save }))
@@ -554,7 +557,7 @@ describe.each(['ru'] as const)('offline, errors and focus (%s)', (locale) => {
       ),
     ).toBeInTheDocument()
     expect(mocks.create).not.toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText(words[locale].date), {
+    fireEvent.change(screen.getByRole('textbox', { name: words[locale].date }), {
       target: { value: locale === 'ru' ? '29.02.2024' : '02/29/2024' },
     })
     await userEvent.click(screen.getByRole('button', { name: words[locale].save }))
@@ -688,10 +691,12 @@ describe('manual entry redesign', () => {
   })
   it('shows a date chosen under Other on the Other tile', async () => {
     render(<FlightForm ownerId="a" locale="ru" />)
+    expect(screen.getByRole('radio', { name: 'Другая дата' })).not.toBeChecked()
     await typeDate('ru', '04.03.2025')
-    expect(screen.getByRole('radio', { name: '4 мар вт 2025' })).toBeChecked()
+    const other = screen.getByRole('radio', { name: 'вт 4 мар 2025' })
+    expect(other).toBeChecked()
+    expect(other).not.toHaveAccessibleDescription()
     expect(screen.getByRole('radio', { name: /^Сегодня/ })).not.toBeChecked()
-    expect(screen.queryByRole('radio', { name: words.ru.other })).not.toBeInTheDocument()
   })
   it('offers the swap only once both airports are set', async () => {
     render(<FlightForm ownerId="a" locale="en" />)

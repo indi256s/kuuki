@@ -37,7 +37,7 @@ it('brush stages a UTC day range until release and discards the draft when its o
   const start = screen.getByRole('slider', { name: 'Range start' })
   const day = '2020-02-29'
   fireEvent.change(start, { target: { value: dayToEpoch(day) } })
-  expect(start).toHaveAttribute('aria-valuetext', day)
+  expect(start).toHaveAttribute('aria-valuetext', 'Feb 29, 2020')
   expect(firstWrite).not.toHaveBeenCalled()
   fireEvent.pointerUp(start)
   expect(firstWrite).toHaveBeenCalledTimes(1)
@@ -49,7 +49,7 @@ it('brush stages a UTC day range until release and discards the draft when its o
   view.rerender(<TimelineContent span="full" />)
   const replacement = screen.getByRole('slider', { name: 'Range start' })
   expect(replacement).not.toBe(start)
-  expect(replacement).toHaveAttribute('aria-valuetext', '2020-01-01')
+  expect(replacement).toHaveAttribute('aria-valuetext', 'Jan 1, 2020')
   fireEvent.pointerUp(replacement)
   expect(secondWrite).not.toHaveBeenCalled()
 })
@@ -69,4 +69,48 @@ it('restoring the full brush span clears the period so later flights can count',
   fireEvent.pointerUp(end)
 
   expect(setPeriod).toHaveBeenCalledExactlyOnceWith(null)
+})
+
+it('reserves no more room for the cumulative chart than the chart itself takes', () => {
+  vi.stubGlobal('IntersectionObserver', undefined)
+  admit(structuredClone(fixture) as OverviewPayload)
+  render(<TimelineContent span="full" />)
+  const chart = screen.getByRole('group', { name: /^Cumulative / })
+  const floor = (chart.closest('.kc')?.parentElement as HTMLElement).style.minHeight
+  expect(parseFloat(floor)).toBeLessThanOrEqual(parseFloat(chart.style.height))
+})
+
+it('switches the cumulative metric with the dense control every other chapter uses', () => {
+  vi.stubGlobal('IntersectionObserver', undefined)
+  admit(structuredClone(fixture) as OverviewPayload)
+  render(<TimelineContent span="full" />)
+  expect(screen.getByRole('radiogroup', { name: 'Cumulative metric' })).toHaveAttribute(
+    'data-dense',
+    'true',
+  )
+})
+
+it('puts the cumulative metric switch at the end of its caption row', () => {
+  vi.stubGlobal('IntersectionObserver', undefined)
+  admit(structuredClone(fixture) as OverviewPayload)
+  render(<TimelineContent span="full" />)
+  const row = screen.getByRole('radiogroup', { name: 'Cumulative metric' }).parentElement!
+  expect(row).toHaveClass('ov3-card-chart-header')
+  expect(row.firstElementChild).toHaveTextContent(/^Cumulative distance · km$/)
+  expect(row.lastElementChild).toHaveAttribute('role', 'radiogroup')
+  fireEvent.click(screen.getByRole('radio', { name: 'Flights' }))
+  expect(row.firstElementChild).toHaveTextContent(/^Cumulative flights$/)
+})
+
+it('names the unit in the cumulative caption only when it adds one, in Russian too', () => {
+  vi.stubGlobal('IntersectionObserver', undefined)
+  admit(structuredClone(fixture) as OverviewPayload)
+  context.current = { ...context.current, locale: 'ru' }
+  render(<TimelineContent span="full" />)
+  const caption = () => document.querySelector('.ov3-card-chart-caption-text')
+  expect(caption()).toHaveTextContent(/^Накопленное расстояние · км$/)
+  expect(screen.getByRole('columnheader', { name: 'Расстояние, км' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('radio', { name: 'Перелёты' }))
+  expect(caption()).toHaveTextContent(/^Накопленные перелёты$/)
+  expect(screen.getByRole('columnheader', { name: 'Перелёты' })).toBeInTheDocument()
 })

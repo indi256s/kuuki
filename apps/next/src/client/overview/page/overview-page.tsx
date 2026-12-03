@@ -2,22 +2,24 @@
 
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useAirportOverviewRestoration } from '../../airport-models/overview-restoration'
+import type { OverviewScope } from '@kuuki/shared/overview/figures'
 import { isEmptyFilter } from '@kuuki/shared/overview/filter'
 import { SECTION_GATES } from '@kuuki/shared/overview/goals'
+import type { OverviewFilter } from '@kuuki/shared/overview/model'
 import type { SectionId } from '@kuuki/shared/overview/prefs'
 import { OverviewProvider, useOverview } from '../store/overview-context'
-import { isZeroScope } from '../store/scope-state'
+import { isAviationFacetNote, isZeroScope } from '../store/scope-state'
 import { FlightsOnly } from '../layout/flights-only'
 import { OverviewFlightSheet } from '../store/open-flight'
 import { HeroPanel } from '../hero/hero-panel'
 import { NextStrip } from '../hero/next-strip'
 import { OverviewGlobe } from '../globe/globe'
-import { S, t } from '../copy'
+import { forms, S, t } from '../copy'
 import { Button } from '../../ui/button'
 import { Skeleton } from '../../ui/skeleton'
 import { FilterBar } from '../filters/filter-bar'
 import { useMobile } from '../../ui/use-mobile'
-import { formatNumber } from '../../../lib/format'
+import { formatCount, formatNumber, type Locale } from '../../../lib/format'
 import { packTiles } from '../mobile/tiles'
 import { SectionTile } from '../mobile/section-tile'
 import { SectionSheet } from '../mobile/section-sheet'
@@ -25,13 +27,32 @@ import { moveSection } from '../layout/reorder'
 import { useReorder } from '../layout/use-reorder'
 import { useLanes } from '../layout/use-lanes'
 import { CountryList } from '../globe/country-list'
-import { CountryTreemap } from '../globe/country-treemap'
+import { CountryRanks } from '../globe/country-ranks'
 import { SectionFrame } from '../layout/section-frame'
 import { HiddenFooter } from '../layout/hidden-footer'
 import { Narrator } from '../narrator/narrator'
 import { ChapterPreloads, SECTIONS, useChaptersLoaded } from '../sections/registry'
 import { FirstRun, ZeroResult } from './page-states'
 import './page.css'
+
+function resultLine(scope: OverviewScope, filter: OverviewFilter, locale: Locale): string {
+  const { flights, groundJourneys, scope: travel } = scope.figures
+  if (isZeroScope(scope, filter))
+    return t(
+      travel !== 'ground'
+        ? S.zeroTitle
+        : isAviationFacetNote(scope, filter)
+          ? S.aviationFacetNote
+          : S.groundZero,
+      locale,
+    )
+  if (travel === 'ground' || (travel === 'all' && flights === 0))
+    return formatCount(locale, groundJourneys, forms.shownGround)
+  const shown = formatCount(locale, flights, forms.shownFlights)
+  return travel === 'all' && groundJourneys > 0
+    ? `${shown}, ${formatCount(locale, groundJourneys, forms.groundTrips)}`
+    : shown
+}
 
 type Props = Omit<ComponentProps<typeof OverviewProvider>, 'children'> & { name: string }
 export function OverviewPage({ name: _name, ...provider }: Props) {
@@ -80,13 +101,15 @@ function PageContent() {
   const opener = useRef<HTMLButtonElement | null>(null)
   if (openId && (mobile === false || !scope || firstRun || zero || !visible.includes(openId)))
     setOpenId(null)
-  const [announcement, setAnnouncement] = useState('')
+  const [announcement, setAnnouncement] = useState({ text: '', tick: 0 })
+  const say = (text: string) => setAnnouncement((old) => ({ text, tick: old.tick + 1 }))
   const travelScope = scope?.figures.scope ?? null
-  const [announcedScope, setAnnouncedScope] = useState(travelScope)
-  if (travelScope !== announcedScope) {
-    setAnnouncedScope(travelScope)
-    if (announcedScope && travelScope)
-      setAnnouncement(
+  const filterKey = JSON.stringify(filter)
+  const [announced, setAnnounced] = useState({ scope: travelScope, filter: filterKey })
+  if (scope && payload && (travelScope !== announced.scope || filterKey !== announced.filter)) {
+    setAnnounced({ scope: travelScope, filter: filterKey })
+    if (announced.scope && travelScope !== announced.scope)
+      say(
         t(
           travelScope === 'ground'
             ? S.scopeShownGround
@@ -96,6 +119,7 @@ function PageContent() {
           locale,
         ),
       )
+    else if (announced.scope && !firstRun) say(resultLine(scope, filter, locale))
   }
   const chaptersShown = !firstRun && !zero && !groundOnly
   const chapterCode = useChaptersLoaded(visible)
@@ -109,6 +133,17 @@ function PageContent() {
     return () => clearTimeout(timer)
   }, [chaptersHeld])
   const page = useRef<HTMLDivElement>(null)
+  const zeroAct = useRef(false)
+  useEffect(() => {
+    if (!zeroAct.current) return
+    zeroAct.current = false
+    const active = document.activeElement
+    if (zero || (active && active !== document.body)) return
+    ;(
+      page.current?.querySelector<HTMLElement>('.ov-filter-add') ??
+      page.current?.querySelector<HTMLElement>('h1')
+    )?.focus()
+  }, [filterKey, zero])
   const restoreChapter = useCallback((id: SectionId) => setOpenId(id), [])
   useAirportOverviewRestoration({
     mobile,
@@ -156,7 +191,7 @@ function PageContent() {
     const title = t(SECTIONS[id].title, locale),
       position = formatNumber(locale, index + 1),
       total = formatNumber(locale, count)
-    setAnnouncement(
+    say(
       t(
         {
           en: `${title} moved to position ${position} of ${total}`,
@@ -165,6 +200,14 @@ function PageContent() {
         locale,
       ),
     )
+  }
+  const showAllTravel = () => {
+    if (!isCurrent()) return
+    ;(
+      page.current?.querySelector<HTMLElement>('.ov-filter-bar [role="radio"]') ??
+      page.current?.querySelector<HTMLElement>('h1')
+    )?.focus()
+    actions.setScope(null)
   }
   const move = (id: SectionId, index: number) => {
     if (
@@ -270,7 +313,17 @@ function PageContent() {
             <div className="ov3-globe-band">
               <div data-region="figures" data-first-run={firstRun ? '' : undefined}>
                 <NextStrip />
-                {firstRun ? <FirstRun /> : <HeroPanel />}
+                {firstRun ? (
+                  <FirstRun />
+                ) : zero ? (
+                  <ZeroResult
+                    onAct={() => {
+                      zeroAct.current = true
+                    }}
+                  />
+                ) : (
+                  <HeroPanel />
+                )}
               </div>
               <section
                 className="ov3-globe-region ov-globe"
@@ -278,18 +331,17 @@ function PageContent() {
                 data-globe={firstRun ? 'blank' : zero ? 'ghost' : 'ready'}
               >
                 <OverviewGlobe
+                  blank={firstRun}
                   topLeft={(expanded) => (expanded ? <FilterBar /> : null)}
                   onFullscreenChange={setFullscreen}
                 />
               </section>
               {!firstRun ? <CountryList /> : null}
             </div>
-            {!firstRun ? <CountryTreemap key={ownerKey} /> : null}
+            {!firstRun ? <CountryRanks key={ownerKey} /> : null}
           </div>
           {mobile === false && chaptersShown ? <ChapterPreloads ids={visible} /> : null}
-          {zero ? (
-            <ZeroResult />
-          ) : chaptersOut ? (
+          {chaptersOut ? (
             <>
               <FlightsOnly />
               {mobile ? (
@@ -320,6 +372,8 @@ function PageContent() {
                 </div>
               )}
             </>
+          ) : groundOnly && !zero ? (
+            <FlightsOnly onShowAll={showAllTravel} />
           ) : null}
           {mobile === true ? (
             <SectionSheet
@@ -344,12 +398,14 @@ function PageContent() {
             />
           ) : null}
           <div className="ov3-layout-status" role="status" aria-live="polite" aria-atomic="true">
-            {announcement}
+            <span key={announcement.tick}>{announcement.text}</span>
           </div>
           {chaptersOut ? (
             <HiddenFooter
               hidden={layout.order.filter((id) => layout.hidden.includes(id))}
               onShow={show}
+              flights={all.figures.flights}
+              since={all.figures.firstDate}
             />
           ) : null}
         </>

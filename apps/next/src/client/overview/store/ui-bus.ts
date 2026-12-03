@@ -3,6 +3,7 @@ export interface OverviewUISnapshot {
   hoverGhost: number | null
   focusRoute: string | null
   replayStarted: boolean
+  rankingsView: 'airlines' | 'airports'
 }
 export function createUIBus() {
   const initial: OverviewUISnapshot = {
@@ -10,6 +11,7 @@ export function createUIBus() {
     hoverGhost: null,
     focusRoute: null,
     replayStarted: false,
+    rankingsView: 'airlines',
   }
   let snapshot = initial
   const listeners = new Set<() => void>()
@@ -31,5 +33,6 @@ export function createUIBus() {
     setHoverGhost: (value: number | null) => set('hoverGhost', value),
     setFocusRoute: (value: string | null) => set('focusRoute', value),
     setReplayStarted: (value: boolean) => set('replayStarted', value),
+    setRankingsView: (value: OverviewUISnapshot['rankingsView']) => set('rankingsView', value),
   }
 }

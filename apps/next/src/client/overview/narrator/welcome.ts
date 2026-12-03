@@ -1,6 +1,12 @@
 import { findAirport } from '@kuuki/data/airport-lookup'
 import { airportAliases } from '@kuuki/shared'
-import { formatCount, formatDistanceKm, type CountForms, type Locale } from '../../../lib/format'
+import {
+  formatCount,
+  formatDistanceKm,
+  noBreak,
+  type CountForms,
+  type Locale,
+} from '../../../lib/format'
 import { foundOf } from '../../welcome/found'
 import type { FactFlight } from '../../welcome/types'
 import { fill, t } from '../copy'
@@ -136,7 +142,9 @@ function factsOf(flights: FactFlight[]): Facts {
     countries: found.countries.length,
     since: found.since,
     city: topCity(flown),
-    route: first ? `${first.origin.toUpperCase()}–${first.destination.toUpperCase()}` : '',
+    route: first
+      ? noBreak(`${first.origin.toUpperCase()} → ${first.destination.toUpperCase()}`)
+      : '',
   }
 }
 

@@ -71,6 +71,17 @@ describe('MissingAircraftReview', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['en', 1, '1\u00a0flight has no aircraft listed'],
+    ['en', 5, '5\u00a0flights have no aircraft listed'],
+    ['ru', 1, 'У\u00a01\u00a0рейса не указан самолёт'],
+    ['ru', 5, 'У\u00a05\u00a0рейсов не указан самолёт'],
+    ['ru', 22, 'У\u00a022\u00a0рейсов не указан самолёт'],
+  ] as const)('binds the %s count %i to its noun', (locale, count, line) => {
+    render(<MissingAircraftReview locale={locale} count={count} read={answer(page([1]))} />)
+    expect(document.querySelector('.ov-missing > span')?.textContent).toBe(line)
+  })
+
   it('opens the retained review in a sheet for the period, with the first page as targets and no disclosure when it is everything', async () => {
     const read = answer(page([1, 2, 3]))
     render(<MissingAircraftReview locale="en" count={3} read={read} aircraftApi={aircraftApi()} />)

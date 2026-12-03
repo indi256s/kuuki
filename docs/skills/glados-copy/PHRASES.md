@@ -191,19 +191,19 @@ Aircraft and Clock open on a sample and print "Based on N of M". In prod most jo
 - Times past the Arctic Circle: {count}. Polar bears were not informed. / Полярный круг, пересечений: {count}. Белых медведей не уведомляли.
 - Arctic Circle: {count}. The line is invisible from above. / Полярный круг, пересечений: {count}. С высоты линия не видна.
 
-**Time zones reached** — 4 to 22 of the 24 hourly offsets hit; `{zones}`, `{left}` (24 − zones). The globe on the card lights the same zones.
+**Time zones reached** — 4 to 22 of the 24 hourly offsets hit; `{zones}`, `{left}` (24 − zones). The globe on the card lights the same zones. The zones are the hourly UTC offsets of the airports flown, not zones overflown, so the lines say "your airports". These three are the `crossings:zones` corpus lines as shipped; they are drafts until the owner approves them.
 
-- Clocks set to {zones} different hours. {left} zones have not met you yet. / Часовых поясов освоено: {zones}, не охвачено: {left}. Работа продолжается.
-- {zones} time zones in, {left} left. The wristwatch has stopped keeping score. / Часовых поясов: {zones}, впереди ещё: {left}. Наручные часы претензий не предъявляют.
-- {zones} zones down, {left} to go before the planet runs out of hours. / Поясов пройдено: {zones}. До исчерпания суток планеты осталось: {left}.
+- Your airports set their clocks to {zones} different hours. The other {left} have not met you yet. / Часовых поясов в ваших аэропортах: {zones}, не охвачено: {left}. Работа продолжается.
+- Time zones among your airports: {zones}, with {left} to go. The clock face keeps score. / Часовых поясов по аэропортам: {zones}, осталось: {left}. Циферблат ведёт учёт.
+- Your airports cover {zones} time zones and skip {left}. Space on the clock remains. / Поясов в ваших аэропортах: {zones}, свободных: {left}. На циферблате есть место.
 
 ### Continents
 
 The `crossings` slot now shows Continents; the crossings lines above stay, since their facts sit in the card's Details. A flight counts for each continent it starts or ends on. Names are not params (they would not localise), so the lines never name the leader; the hero does.
 
-**Continent majority** — flown ≥ 2, the most-flown continent on ≥ 75% of all scoped flights; `{percent}`.
+**Continent majority** — flown ≥ 2, the most-flown continent on ≥ 75% of all scoped flights; `{percent}`. The first line names "your main continent", because "the same continent" read as both ends on one continent; it is a draft until the owner approves it.
 
-- {percent}% of flights start or end on the same continent. The rest of the tray is for visits. / {percent}% перелётов начинаются или заканчиваются на одном континенте. Остальные — для визитов.
+- {percent}% of flights take off or land on your main continent. The rest of the tray is for visits. / {percent}% перелётов начинаются или заканчиваются на вашем основном континенте. Остальные — для визитов.
 - One continent is on {percent}% of flights. The others get the occasional turn. / Один континент — в {percent}% перелётов. Остальным перепадает изредка.
 - {percent}% of flights touch one continent. Home turf, statistically speaking. / На один континент приходится {percent}% перелётов. Домашняя территория, по статистике.
 
@@ -365,6 +365,12 @@ The `crossings` slot now shows Continents; the crossings lines above stay, since
 - A {months}-month pause. The passport went into hibernation. / Пауза — {months} мес. Паспорт впал в спячку.
 - Longest gap: {months} months. The globe kept spinning regardless. / Самый долгий перерыв — {months} мес. Глобус всё это время вращался.
 
+**One-month gap** (`rhythm:gap-month`) — the longest flightless stretch is a single month (another one-month gap may tie, so no line calls it the only one); `{month}` (month and year in words, as `formatMonthYear` prints them: «апрель 2025 г.»; the first letter of the filled line is capitalised). `rhythm:gap` keeps gaps of two months or more.
+
+- Nothing took off in {month}. No pause on file runs longer. / {month}: ни одного вылета. Перерывов длиннее не зафиксировано.
+- Quiet spell: {month}. The suitcase never got fully unpacked. / Затишье пришлось на {month} — чемодан распаковать не успели.
+- {month} went flightless. The passport was back at work the month after. / {month} — без перелётов. В следующем месяце паспорт вернулся к работе.
+
 **Busy month** — busiest month ≥ 6 flights; `{monthYear}` (string), `{count}`.
 
 - {monthYear}: {count} flights. Did you go home at all? / {monthYear}: перелётов — {count}. Дома вы, видимо, не были.
@@ -423,9 +429,15 @@ The Routes card is new: repeat share, commuter/explorer/mixed profile, top route
 - {percent}% touch the home airport. Home base, in name only. / Через домашний аэропорт — {percent}%. База — скорее номинально.
 - The home airport features in {percent}% of flights. A cameo. / Домашний аэропорт: {percent}%. Эпизодическая роль.
 
+**Repeat route** — top route ≥ 5 times; `{route}`, `{n}`.
+
+- {route}, {n} times. You have a preferred seat and opinions about the meal. / {route} — перелётов: {n}. У вас наверняка есть любимое место и мнение о бортпитании.
+- {route}: {n}. The crew could brief you. / {route}: {n}. Инструктаж по безопасности вы можете проводить сами.
+- {n} times on {route}. A commute with a safety demonstration. / {route}: {n}. Поездка на работу, но с демонстрацией спасательного жилета.
+
 ### Rankings
 
-Keep the leader's name and count out of the line: the leader tile already prints them.
+Keep the leader's name and count out of the line: the leader tile already prints them. The chapter shows Airlines or Airports, and each Rankings trigger carries the view it describes; the narrator shows only lines for the view on screen. Rankings has no Routes view, so a route line belongs to the Routes slot.
 
 **Home airport** — one airport in ≥ 40% of flights; `{airport}`, `{share}` (pinned: "Tbilisi is half your flights…").
 
@@ -445,11 +457,11 @@ Keep the leader's name and count out of the line: the leader tile already prints
 - {count} airlines and not a single status tier. / Авиакомпаний: {count}. Статуса нет ни в одной.
 - Airlines flown: {count}. You shop by price, and it shows. / Авиакомпаний: {count}. Выбор, очевидно, по цене.
 
-**Repeat route** — top route ≥ 5 times; `{route}`, `{n}`.
+**Airline spread** (`rankings:airline-spread`, Airlines view) — ≥ 3 airlines, none above half of the flights with a known airline; `{airlines}`. The narrator sits after the chapter, so the list is "above". These are the corpus lines as shipped; they are drafts until the owner approves them.
 
-- {route}, {n} times. You have a preferred seat and opinions about the meal. / {route} — перелётов: {n}. У вас наверняка есть любимое место и мнение о бортпитании.
-- {route}: {n}. The crew could brief you. / {route}: {n}. Инструктаж по безопасности вы можете проводить сами.
-- {n} times on {route}. A commute with a safety demonstration. / {route}: {n}. Поездка на работу, но с демонстрацией спасательного жилета.
+- Airlines on file: {airlines}. Loyalty, spread thin. / Авиакомпаний в журнале: {airlines}. Лояльность распределена тонким слоем.
+- Airlines flown: {airlines}. The loyalty cards no longer fit one wallet. / Авиакомпаний освоено: {airlines}. Карты лояльности в один кошелёк уже не помещаются.
+- Carriers tried: {airlines}. The list above keeps the receipts. / Перевозчиков испробовано: {airlines}. Список выше всё помнит.
 
 **New airline leader** — the latest year (≥ 2 flights) has a top airline (rankByYear) different from the all-time leader; `{year}` (string). No names: the bump chart shows them.
 
@@ -500,6 +512,62 @@ Keep the leader's name and count out of the line: the leader tile already prints
 - Countries and territories: {countries}. A compact itinerary. / Стран и территорий: {countries}. Маршрут компактный.
 - Countries and territories: {countries}. The rest of the world is on standby. / Стран и территорий: {countries}. Остальной мир в режиме ожидания.
 - Countries and territories so far: {countries}. Plenty left to colour in. / Стран и территорий пока: {countries}. Раскрашивать есть что.
+
+### Shipped lines awaiting approval
+
+These corpus lines were rewritten on 2026-12-02 to drop method words ("endpoint entries", "bins", "denominator", "in this view") and to write one flight's direction with an arrow. They are in `corpus.ts` now and are drafts until the owner approves them; their jokes are taken. Where only the English changed, the Russian is the approved line. In `records:longest-distance` the spaces around the arrow are no-break spaces. `rankings:route-leader` and its three lines were deleted with the Rankings Routes view; no other line says that a route's count adds both directions.
+
+**`records:longest-distance`** — `{origin}`, `{destination}`, `{km}`.
+
+- Your distance record: {origin} → {destination}, {km} km. A long line on the map. / {origin} → {destination}: {km} км. Самая длинная линия на карте.
+- {origin} → {destination} leads this view by distance: {km} km. Geography was thorough. / Дальше всего — {origin} → {destination}, {km} км. Основательно.
+- The longest route here is {origin} → {destination}: {km} km. Filed under distance. / Самый длинный маршрут — {origin} → {destination}, {km} км. Зафиксировано.
+
+**`manufacturers:unknown`** — `{unknown}`, `{total}`; English changed.
+
+- Flights with no known maker: {unknown} of {total}. The aircraft left that field blank. / Производитель неизвестен: {unknown} из {total}. Графа пустует.
+- Maker unknown: {unknown} of {total}. A gap in the filing. / Без производителя: {unknown} из {total}. Пробел в ведомости.
+- No maker on record: {unknown} of {total}. Enquiries continue. / Производитель не установлен: {unknown} из {total}. Выясняется.
+
+**`fleet:narrow-majority`** — `{narrow}`, `{known}`, `{total}`; English changed.
+
+- Mostly narrowbodies: {narrow} of {known} with a known body type; all flights: {total}. The rest kept quiet. / Узкофюзеляжные: {narrow} из {known}, всего {total}. Пустые графы воздержались.
+- Narrowbodies are the majority: {narrow} of {known} with a known body type, {total} in all. The blanks abstained. / Большинство — узкофюзеляжные: {narrow} из {known}, всего {total}.
+- Single aisle: {narrow} of {known} with a known body type, {total} in all. Plenty of elbows. / Один проход: {narrow} из {known}, всего {total}. Много локтей.
+
+**`fleet:top-family`** — `{family}`, `{count}`; the second and third English lines changed.
+
+- {family} is the top family: flights {count}. The family file is substantial. / Ведущее семейство — {family}: перелётов {count}. Внесено в записи.
+- The top family is {family}: flights {count}. A name entered in the records. / {family}: перелётов {count}. Семейство на виду.
+
+**`fleet:untyped`** — `{untyped}`, `{total}`; the first and third English lines changed.
+
+- Flights with no aircraft type: {untyped} of {total}. The fleet list has blanks. / Без типа самолёта: {untyped} из {total}. В списке флота пробелы.
+- Aircraft type missing: {untyped} of {total}. The missing field is still missing. / Перелётов без типа: {untyped} из {total}. Пустая графа пока пуста.
+
+**`rhythm:every-july`** — `{from}`, `{to}`, `{years}`; English changed.
+
+- Flights every July from {from} through {to}: {years} years. The calendar has a standing appointment. / Каждый июль {from}–{to} — с перелётами. Лет подряд: {years}.
+- Every July from {from} to {to} has flights: {years} years. Recurrence documented. / {from}–{to}: перелёты в каждом июле, лет: {years}. Традиция.
+- July never misses, {from}–{to}: {years} years. A pattern, renewed annually. / Июль без пропусков с {from} по {to}, лет: {years}. Календарь в курсе.
+
+**`rankings:tbilisi-half`** (Airports view) — `{count}` (TBS visits), `{flights}`. The second and third English lines count airport visits against flights, which holds unless one flight both leaves from and lands at TBS.
+
+- Tbilisi visits: {count}; flights: {flights}. Exactly half. / Тбилиси: посещений {count}, перелётов {flights}. Ровно половина.
+- Every second flight touches Tbilisi: {count} of {flights}. A prominent entry. / С Тбилиси связан каждый второй перелёт: {count} из {flights}.
+- Tbilisi shows up on {count} of {flights} flights. Half, and the sums agree. / Тбилиси есть в каждом втором перелёте: {count} из {flights}. Всё сходится.
+
+**`rankings:airport-leader`** (Airports view) — `{code}`, `{count}`, `{endpoints}` (airport visits).
+
+- A leading airport here is {code}: {count} of {endpoints} airport visits. Both ends of a flight count. / Среди лидеров — {code}: посещений {count} из {endpoints}. Считаются и вылеты, и прилёты.
+- {code} tops the airport list: {count} of {endpoints} visits. Arrivals and departures both count. / {code} вверху списка: посещений {count} из {endpoints}. Учтены вылеты и прилёты.
+- {code} heads the airport list: {count} of {endpoints} airport visits. It has seen you coming and going. / {code} лидирует: посещений {count} из {endpoints}. Здесь вас видели и на вылете, и на прилёте.
+
+**`rankings:airline-leader`** (Airlines view) — `{code}`, `{count}`, `{known}`; English changed.
+
+- A leading airline here is {code}: {count} of {known} flights with a known airline. Blank fields abstain. / Среди лидеров — {code}: {count} из {known}. Пустые графы воздержались.
+- {code} tops your airline list: {count} of {known} flights with a known airline. A count, not a loyalty programme. / Вверху списка — {code}: {count} из {known}. Подсчёт, не программа лояльности.
+- {code} leads the airlines: {count} of {known} flights with a known airline. No membership inferred. / Лидирует {code}: {count} из {known}. Членство не предполагается.
 
 ## Next up band
 

@@ -1,8 +1,15 @@
 'use client'
 
 import { useState } from 'react'
+import { isEmptyFilter } from '@kuuki/shared/overview/filter'
 import { SECTION_GATES } from '@kuuki/shared/overview/goals'
-import { formatCount, formatMonthYear, monthName, type CountForms } from '../../../../lib/format'
+import {
+  formatCount,
+  formatMonthYear,
+  monthName,
+  monthTitle,
+  type CountForms,
+} from '../../../../lib/format'
 import { Button } from '../../../ui/button'
 import { SegmentedControl } from '../../../ui/segmented-control'
 import { StageColumns, type StageTick } from '../../charts/stage-columns'
@@ -10,10 +17,11 @@ import { LazyChart } from '../../charts/lazy-chart'
 import type { ChartPoint } from '../../charts/kuuki-chart'
 import { ChapterCard } from '../../layout/chapter-card'
 import { useReading } from '../../layout/use-reading'
+import { S, t } from '../../copy'
 import { useOverview } from '../../store/overview-context'
 import type { Span } from '../registry'
 import { TimelineContent } from '../timeline/section'
-import { copy, filterLabel, flights, percent } from '../rankings/display'
+import { copy, filterLabel, flights, number, percent, shareBase } from '../rankings/display'
 import { DailyActivity, YearByMonth, type Metric } from './grids'
 import { RhythmStamper } from './figure'
 import { monthMarks, monthTotals, yearMarks } from './marks'
@@ -29,6 +37,24 @@ const MONTHS: CountForms = {
     few: '{count} месяца',
     many: '{count} месяцев',
     other: '{count} месяца',
+  },
+}
+const OTHER_MONTHS: CountForms = {
+  en: { one: '{count} other month', other: '{count} other months' },
+  ru: {
+    one: 'ещё {count} месяц',
+    few: 'ещё {count} месяца',
+    many: 'ещё {count} месяцев',
+    other: 'ещё {count} месяца',
+  },
+}
+const OTHER_YEARS: CountForms = {
+  en: { one: '{count} other year', other: '{count} other years' },
+  ru: {
+    one: 'ещё {count} год',
+    few: 'ещё {count} года',
+    many: 'ещё {count} лет',
+    other: 'ещё {count} года',
   },
 }
 const pad = (month: number) => String(month).padStart(2, '0')
@@ -53,7 +79,7 @@ export function Section({ span }: { span: Span }) {
   const [chosenView, setView] = useState<View | null>(null)
   const [metric, setMetric] = useState<Metric>('flights')
   const [showAll, setShowAll] = useState(false)
-  const [activityYear, setActivityYear] = useState<number | null>(null)
+  const [activity, setActivity] = useState<{ year: number; filter: typeof filter } | null>(null)
   const data = scope?.rhythm.status === 'ready' ? scope.rhythm.value : null
   const hasHistory = span === 'full' && (data?.years.length ?? 0) > 1
   const view =
@@ -65,13 +91,12 @@ export function Section({ span }: { span: Span }) {
   const historyYears = showAll ? data?.years : data?.years.slice(0, 6)
   const cap = (text: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
 
+  const today = payload?.generatedAt.slice(0, 7) ?? ''
+  const dated: Row[] = history && data ? data.cells.filter((row) => row.key <= today) : []
   const rows: Row[] = !data
     ? []
     : history
-      ? data.cells.filter(
-          (row) =>
-            historyYears?.includes(row.year) && row.key <= (payload?.generatedAt.slice(0, 7) ?? ''),
-        )
+      ? dated.filter((row) => historyYears?.includes(row.year))
       : calendar
         ? monthTotals(data).map((count, index) => ({
             key: monthKey(index + 1),
@@ -85,26 +110,23 @@ export function Section({ span }: { span: Span }) {
             month: 0,
             year: row.year,
           }))
+  const pool = history ? dated : rows
   const filled = rows.filter((row) => row.flights > 0)
+  const peak = pool.reduce((max, row) => Math.max(max, row.flights), 0)
+  const record = peak > 0 ? pool.filter((row) => row.flights === peak) : []
   const busiest = calendar
     ? data?.busiestMonthOfYear
       ? monthKey(data.busiestMonthOfYear.month)
       : null
-    : (filled.reduce<Row | null>(
-        (best, row) =>
-          !best ||
-          row.flights > best.flights ||
-          (row.flights === best.flights && row.key > best.key)
-            ? row
-            : best,
-        null,
-      )?.key ?? null)
+    : (record.reduce<Row | null>((best, row) => (!best || row.key > best.key ? row : best), null)
+        ?.key ?? null)
+  const peers = record.filter((row) => row.key !== busiest)
   const r = useReading(
     (history ? rows : filled).map((row) => row.key),
     busiest,
   )
-  const at = rows.findIndex((row) => row.key === r.reading)
-  const reading = at < 0 ? null : rows[at]
+  const at = pool.findIndex((row) => row.key === r.reading)
+  const reading = at < 0 ? null : pool[at]
   const total = rows.reduce((sum, row) => sum + row.flights, 0)
   const marks = calendar
     ? monthMarks(
@@ -112,7 +134,7 @@ export function Section({ span }: { span: Span }) {
         locale,
       )
     : history
-      ? rows.map((row) => ({
+      ? pool.map((row) => ({
           band: `${pad(row.month)}/${String(row.year).slice(-2)}`,
           print: `${pad(row.month)}/${String(row.year).slice(-2)}`,
           flights: flights(locale, row.flights).toLocaleUpperCase(locale),
@@ -149,47 +171,69 @@ export function Section({ span }: { span: Span }) {
   const gap = data?.longestGap ?? null
   const rank = reading ? 1 + rows.filter((row) => row.flights > reading.flights).length : 0
   const share = total > 0 && reading ? percent(reading.flights / total) : ''
-  let caption = ''
-  if (reading && r.isHeadline) {
-    caption = calendar
-      ? gap
+  const scoped = !!scope && !isEmptyFilter(scope.filter)
+  const base = `${share} ${shareBase(locale, scoped)}`
+  const others = calendar || history ? OTHER_MONTHS : OTHER_YEARS
+  const tie = !peers.length
+    ? ''
+    : peers.length === 1
+      ? copy(locale, `tied with ${nameOf(peers[0])}`, `${nameOf(peers[0])} — столько же`)
+      : copy(
+          locale,
+          `tied with ${formatCount('en', peers.length, others)}`,
+          `${formatCount('ru', peers.length, others)} — столько же`,
+        )
+  const busiestMonthLabel =
+    (data?.years.length ?? 0) > 1
+      ? copy(locale, 'Busiest month · all years', 'Самый активный месяц · все годы')
+      : copy(locale, 'Busiest month', 'Самый активный месяц')
+  let parts: string[] = []
+  if (reading && history)
+    parts = r.isHeadline
+      ? [
+          scoped
+            ? copy(locale, 'Record month in this selection', 'Рекордный месяц в выборке')
+            : copy(locale, 'Record month', 'Рекордный месяц'),
+          metric === 'flights' ? '' : copy(locale, 'by flights', 'по перелётам'),
+          tie,
+          historyYears?.includes(reading.year)
+            ? ''
+            : copy(locale, 'outside the years shown', 'вне показанных лет'),
+        ]
+      : [copy(locale, `${share} of shown flights`, `${share} перелётов на графике`)]
+  else if (reading && r.isHeadline)
+    parts = calendar
+      ? [
+          busiestMonthLabel,
+          tie ||
+            (gap
+              ? copy(
+                  locale,
+                  `longest gap ${formatCount('en', gap.months, MONTHS)}`,
+                  `самый долгий перерыв — ${formatCount('ru', gap.months, MONTHS)}`,
+                )
+              : ''),
+        ]
+      : [copy(locale, 'Busiest year', 'Самый активный год'), tie || base]
+  else if (reading)
+    parts = [
+      calendar
         ? copy(
             locale,
-            `Busiest month · longest gap ${formatCount('en', gap.months, MONTHS)}`,
-            `Самый активный месяц · самый долгий перерыв — ${formatCount('ru', gap.months, MONTHS)}`,
+            `${ordinal('en', rank)} busiest month`,
+            `${ordinal('ru', rank)} по загруженности месяц`,
           )
-        : copy(locale, 'Busiest month', 'Самый активный месяц')
-      : copy(
-          locale,
-          `Busiest year · ${share} of your flights`,
-          `Самый активный год · ${share} перелётов`,
-        )
-  } else if (reading) {
-    caption = calendar
-      ? copy(
-          locale,
-          `${ordinal('en', rank)} busiest month · ${share} of your flights`,
-          `${ordinal('ru', rank)} по загруженности месяц · ${share} перелётов`,
-        )
-      : copy(
-          locale,
-          `${ordinal('en', rank)} busiest year · ${share} of your flights`,
-          `${ordinal('ru', rank)} по загруженности год · ${share} перелётов`,
-        )
-  }
-
-  if (history && reading) {
-    caption = r.isHeadline
-      ? copy(
-          locale,
-          'Record month on the chart · by flights',
-          'Рекордный месяц на графике · по перелётам',
-        )
-      : copy(locale, `${share} of shown flights`, `${share} перелётов на графике`)
-  }
+        : copy(
+            locale,
+            `${ordinal('en', rank)} busiest year`,
+            `${ordinal('ru', rank)} по загруженности год`,
+          ),
+      base,
+    ]
+  const caption = parts.filter(Boolean).join(' · ')
 
   const chartCaption = history
-    ? copy(locale, 'Year by month', 'Год по месяцам')
+    ? `${copy(locale, 'Year by month', 'Год по месяцам')} · ${historyYears?.at(-1)}–${historyYears?.[0]}`
     : calendar
       ? copy(locale, 'Flights by month · all years', 'Перелёты по месяцам · все годы')
       : copy(locale, 'Flights by year', 'Перелёты по годам')
@@ -200,29 +244,37 @@ export function Section({ span }: { span: Span }) {
   }))
   const narrow = new Intl.DateTimeFormat(locale, { month: 'narrow', timeZone: 'UTC' })
   const layout = columnsFor(rows.length, span)
-  const every = calendar ? 1 : Math.max(1, Math.ceil(TICK_GAP / layout.pitch))
-  const ticks: StageTick[] = rows.flatMap((row, index) =>
-    (rows.length - 1 - index) % every === 0
-      ? [
-          {
-            index,
-            text: calendar ? narrow.format(Date.UTC(2001, row.month - 1, 1)) : String(row.year),
-          },
-        ]
-      : [],
-  )
+  const ticks = (pitch: number): StageTick[] => {
+    const every = calendar ? 1 : Math.max(1, Math.ceil(TICK_GAP / pitch))
+    return rows.flatMap((row, index) =>
+      (rows.length - 1 - index) % every === 0
+        ? [
+            {
+              index,
+              text: calendar ? narrow.format(Date.UTC(2001, row.month - 1, 1)) : String(row.year),
+            },
+          ]
+        : [],
+    )
+  }
   const appliedKeys = rows.filter(applied).map((row) => row.key)
 
   const busiestMonth = data?.busiestMonthOfYear ?? null
   const columns = data
     ? [
         {
-          value: busiestMonth ? monthName(locale, busiestMonth.month) : '—',
-          label: copy(locale, 'Busiest month · all years', 'Самый активный месяц · все годы'),
+          value: busiestMonth ? monthTitle(locale, busiestMonth.month) : '—',
+          label: busiestMonthLabel,
         },
         {
           value: gap ? `${gap.months} ${copy(locale, 'mo', 'мес.')}` : '—',
-          label: `${copy(locale, 'Longest gap', 'Самый длинный перерыв')}${gap ? ` · ${formatMonthYear(locale, gap.from)} – ${formatMonthYear(locale, gap.to)}` : ''}`,
+          label: `${copy(locale, 'Longest gap', 'Самый длинный перерыв')}${
+            !gap
+              ? ''
+              : gap.from === gap.to
+                ? ` · ${formatMonthYear(locale, gap.from)}`
+                : ` · ${formatMonthYear(locale, gap.from)} – ${formatMonthYear(locale, gap.to)}`
+          }`,
         },
       ]
     : []
@@ -247,6 +299,7 @@ export function Section({ span }: { span: Span }) {
       hero={{
         value: reading ? (calendar || history ? cap(nameOf(reading)) : nameOf(reading)) : '—',
         unit: reading ? flights(locale, reading.flights) : undefined,
+        units: (history ? rows : filled).map((row) => flights(locale, row.flights)),
         caption,
         only:
           !r.isHeadline && reading && !applied(reading)
@@ -257,6 +310,7 @@ export function Section({ span }: { span: Span }) {
             : null,
       }}
       rollValue={r.picked}
+      onClear={r.clear}
       chart={{
         layout: 'content',
         table: history
@@ -303,6 +357,7 @@ export function Section({ span }: { span: Span }) {
                 span={span}
                 points={points}
                 value={(point) => point.datum.flights}
+                format={(point) => number(locale, point.datum.flights)}
                 selectedKey={r.reading}
                 appliedKeys={appliedKeys}
                 ticks={ticks}
@@ -322,7 +377,11 @@ export function Section({ span }: { span: Span }) {
         ),
       }}
       details={{
-        heading: copy(locale, 'Peaks and gaps', 'Пики и перерывы'),
+        heading: copy(
+          locale,
+          'Peaks, gaps and daily activity',
+          'Пики, перерывы и активность по дням',
+        ),
         columns,
         more: [
           ...(calendar
@@ -351,7 +410,10 @@ export function Section({ span }: { span: Span }) {
           {
             summary: copy(locale, 'Daily activity', 'Дневная активность'),
             content: (
-              <DailyActivity activityYear={activityYear} setActivityYear={setActivityYear} />
+              <DailyActivity
+                activityYear={activity?.filter === filter ? activity.year : null}
+                setActivityYear={(year) => setActivity({ year, filter })}
+              />
             ),
           },
         ],
@@ -372,7 +434,7 @@ export function Section({ span }: { span: Span }) {
               if (isCurrent()) actions.clear()
             }}
           >
-            {copy(locale, 'Clear filter', 'Сбросить фильтр')}
+            {t(S.clearFilters, locale)}
           </Button>
         ),
       }}

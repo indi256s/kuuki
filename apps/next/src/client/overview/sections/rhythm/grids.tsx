@@ -1,9 +1,9 @@
 'use client'
 
 import { overviewSeries } from '@kuuki/shared/overview/series'
-import { matches } from '@kuuki/shared/overview/filter'
+import { isEmptyFilter, matches } from '@kuuki/shared/overview/filter'
 import { dayToEpoch } from '@kuuki/shared/overview/range'
-import { SegmentedControl } from '../../../ui/segmented-control'
+import { Button } from '../../../ui/button'
 import { KuukiChart } from '../../charts/kuuki-chart'
 import {
   ArcActivityHeatmap,
@@ -17,18 +17,25 @@ import { LazyChart } from '../../charts/lazy-chart'
 import { useOverview } from '../../store/overview-context'
 import { copy, filterLabel, number, flights } from '../rankings/display'
 import { formatMonthYear } from '../../../../lib/format'
-import { HEAT_MISSING, heatBucket, measuredMonths, monthStart } from './helpers'
+import {
+  HEAT_MISSING,
+  heatBucket,
+  measuredMonths,
+  monthlyLevels,
+  monthStart,
+  openingYear,
+} from './helpers'
 import { HeatKey, type HeatKeyEntry } from './heat-key'
 import './rhythm.css'
 
 export type Metric = 'flights' | 'distanceKm' | 'durationMinutes'
-const GUTTER = 36,
-  BAND_MIN = 24,
+const GUTTER = 40,
+  BAND_MIN = 20,
   BAND_MAX = 76,
   CELL_GAP = 2
 const bandOf = (available: number) =>
   Math.min(BAND_MAX, Math.max(BAND_MIN, (available - GUTTER) / 12))
-const gridWidth = (available: number) => GUTTER + 12 * bandOf(available)
+export const gridWidth = (available: number) => GUTTER + 12 * bandOf(available)
 type HeatState = {
   metric: Metric
   setMetric: (metric: Metric) => void
@@ -89,44 +96,29 @@ export function YearByMonth({ metric, setMetric, showAll, setShowAll, reading }:
   const pointOf = new Map(gridPoints.map((point) => [point.key, point]))
   const cellY = (year: number) => 8 + years.indexOf(year) * 36
   const gridCaption = copy(locale, 'Year by month', 'Год по месяцам')
-  const baseText = withUnit(metric === 'durationMinutes' ? max / 60 : max)
-  const monthlyBase = `${
-    metric === 'flights'
-      ? copy(locale, 'Share of your record month', 'Доля от вашего рекордного месяца')
-      : metric === 'distanceKm'
-        ? copy(
+  const levels = monthlyLevels(metric, max).map((entry) => ({
+    level: entry.level,
+    label:
+      'upTo' in entry
+        ? `≤${number(
             locale,
-            'Share of your record month by distance',
-            'Доля от вашего рекордного месяца по расстоянию',
-          )
-        : copy(
-            locale,
-            'Share of your record month by hours',
-            'Доля от вашего рекордного месяца по часам',
-          )
-  }: ${baseText}`
+            metric === 'distanceKm' ? Math.round(entry.upTo) : Math.round(entry.upTo / 6) / 10,
+          )}`
+        : entry.from === entry.to
+          ? number(locale, entry.from)
+          : `${number(locale, entry.from)}–${number(locale, entry.to)}`,
+  }))
   const monthlyKey: HeatKeyEntry[] = [
     { level: 0, label: '0' },
-    ...([1, 2, 3, 4] as const).map((level) => ({ level, label: `≤${level * 25}%` })),
+    ...levels.filter((entry, index) => entry.label !== levels[index - 1]?.label),
     ...(rows.some((row) => bucketOf(row) === HEAT_MISSING)
       ? [{ level: HEAT_MISSING, label: noData }]
       : []),
   ]
   return (
     <div className="ov3-rhythm-group">
-      <SegmentedControl
-        dense={!!reading}
-        value={metric}
-        onChange={setMetric}
-        label={copy(locale, 'Rhythm metric', 'Показатель ритма')}
-        options={[
-          { value: 'flights', label: copy(locale, 'Flights', 'Перелёты') },
-          { value: 'distanceKm', label: copy(locale, 'Distance', 'Расстояние') },
-          { value: 'durationMinutes', label: copy(locale, 'Hours', 'Часы') },
-        ]}
-      />
       <div className={reading ? 'ov3-rhythm-history-scroll' : undefined}>
-        <LazyChart height={gridHeight + 64} label={gridCaption}>
+        <LazyChart height={gridHeight} label={gridCaption}>
           {(inView) => (
             <KuukiChart
               points={gridPoints}
@@ -207,7 +199,7 @@ export function YearByMonth({ metric, setMetric, showAll, setShowAll, reading }:
                             }
                             strokeDasharray={bucket === HEAT_MISSING ? '3 3' : undefined}
                           />
-                          {cellW >= text.length * 7 + 8 && (
+                          {bucket !== 0 && cellW >= text.length * 7 + 8 && (
                             <text
                               x={cellX(row.month) + cellW / 2}
                               y={cellY(row.year) + 23}
@@ -267,17 +259,37 @@ export function YearByMonth({ metric, setMetric, showAll, setShowAll, reading }:
             </li>
           ))}
       </ul>
-      <div className="ov3-rhythm-key">
-        <p className="ov3-chart-caption">{monthlyBase}</p>
-        <HeatKey entries={monthlyKey} />
-      </div>
       {domainYears.length > 6 && (
-        <button className="ov3-rhythm-more" onClick={() => setShowAll(!showAll)}>
+        <Button
+          dense
+          variant="secondary"
+          className="ov3-rhythm-more"
+          onClick={() => setShowAll(!showAll)}
+        >
           {showAll
             ? copy(locale, 'Show latest 6 years', 'Последние 6 лет')
             : `${copy(locale, 'Show all years', 'Все годы')}, ${domainYears.at(-1)}–${domainYears[6]}`}
-        </button>
+        </Button>
       )}
+      <div className="ov3-rhythm-key">
+        <label className="ov3-rhythm-metric">
+          {isEmptyFilter(filter)
+            ? copy(locale, 'Scale', 'Шкала')
+            : copy(locale, 'Scale · whole journal', 'Шкала · весь журнал')}
+          <select value={metric} onChange={(event) => setMetric(event.target.value as Metric)}>
+            <option value="flights">
+              {copy(locale, 'Flights per month', 'Перелётов в месяц')}
+            </option>
+            <option value="distanceKm">
+              {copy(locale, 'Distance per month, km', 'Расстояние за месяц, км')}
+            </option>
+            <option value="durationMinutes">
+              {copy(locale, 'Hours per month', 'Часов в месяц')}
+            </option>
+          </select>
+        </label>
+        <HeatKey entries={monthlyKey} />
+      </div>
     </div>
   )
 }
@@ -286,7 +298,7 @@ type DailyState = {
   setActivityYear: (year: number) => void
 }
 export function DailyActivity({ activityYear, setActivityYear }: DailyState) {
-  const { all, payload, filter, locale, actions, isCurrent } = useOverview()
+  const { scope, all, payload, filter, locale, actions, isCurrent } = useOverview()
   if (!all || !payload) return null
   const baseline = all.rhythm.status === 'ready' ? all.rhythm.value : null
   if (!baseline) return null
@@ -295,10 +307,11 @@ export function DailyActivity({ activityYear, setActivityYear }: DailyState) {
   }
   const noData = copy(locale, 'No data', 'Нет данных')
   const series = overviewSeries(payload, filter)
-  const selectedYear =
-    activityYear !== null && baseline.years.includes(activityYear)
-      ? activityYear
-      : baseline.years[0]
+  const selectedYear = openingYear(
+    baseline.years,
+    scope?.rhythm.status === 'ready' ? scope.rhythm.value.years : [],
+    activityYear,
+  )
   const dated = payload.rows
     .filter((row) => row.state !== 'upcoming' && dayToEpoch(row.date) !== null)
     .map((row) => row.date)
@@ -330,7 +343,9 @@ export function DailyActivity({ activityYear, setActivityYear }: DailyState) {
   ]
   return (
     <div className="ov3-rhythm-group">
-      <h3 className="ov3-chart-caption">{dailyCaption}</h3>
+      <span className="ov3-card-chart-caption">
+        <span className="ov3-card-chart-caption-text">{dailyCaption}</span>
+      </span>
       {series.dailyAvailable ? (
         <>
           <label className="ov3-activity-year">
@@ -346,7 +361,10 @@ export function DailyActivity({ activityYear, setActivityYear }: DailyState) {
               ))}
             </select>
           </label>
-          <LazyChart height={224} label={dailyCaption}>
+          <LazyChart
+            height={calendarHeight(dayColumns, calendarWidth(dayColumns, 0))}
+            label={dailyCaption}
+          >
             {(inView) => (
               <KuukiChart
                 points={days}
@@ -387,9 +405,11 @@ export function DailyActivity({ activityYear, setActivityYear }: DailyState) {
             )}
           </LazyChart>
           <div className="ov3-rhythm-key">
-            <p className="ov3-chart-caption">
-              {copy(locale, 'Completed flights per day', 'Завершённых перелётов в день')}
-            </p>
+            <span className="ov3-card-chart-caption">
+              <span className="ov3-card-chart-caption-text">
+                {copy(locale, 'Completed flights per day', 'Завершённых перелётов в день')}
+              </span>
+            </span>
             <HeatKey entries={dailyKey} />
           </div>
         </>

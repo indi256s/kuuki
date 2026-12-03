@@ -394,18 +394,15 @@
 .leg-decision:disabled .ui-segment {
   color: var(--disabled-text);
 }
+.leg-decision:disabled .ui-segment[aria-checked='true'] {
+  box-shadow: inset 0 0 0 1px var(--disabled-text);
+}
 .leg[data-decision='flew'] .ui-segmented-thumb,
 .leg[data-decision='flew'] .ui-segmented:not([data-ready='true']) .ui-segment[aria-checked='true'] {
   background: var(--accent-tint);
-  box-shadow: none;
 }
 .leg[data-decision='flew'] .ui-segment[aria-checked='true'] {
   color: var(--accent-on-tint);
-  font-weight: 600;
-}
-.leg[data-decision='land'] .ui-segment[aria-checked='true'],
-.leg[data-decision='skip'] .ui-segment[aria-checked='true'] {
-  font-weight: 600;
 }
 .leg-head,
 .leg-meta {

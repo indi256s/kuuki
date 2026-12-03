@@ -3,9 +3,9 @@ import { makerOf, type MakerKey } from '@kuuki/data/aircraft-makers'
 import { bandOf, haulOf, monthOfYear, routeKey, rowCountries } from '@kuuki/shared/overview/filter'
 import { calendarDay } from '@kuuki/shared/overview/next'
 import type { OverviewPayload } from '@kuuki/shared/overview/model'
-import type { Locale } from '../../../lib/format'
+import { formatDateOnly, type Locale } from '../../../lib/format'
 import type { OverviewLabels } from '../labels'
-import { facetValueLabel, type FilterFacet } from './chip-label'
+import { facetValueLabel, type FacetGroupKey, type FilterFacet } from './chip-label'
 
 export interface FacetOption {
   facet: FilterFacet
@@ -35,6 +35,12 @@ export const FACET_ORDER: readonly FilterFacet[] = [
   'months',
   'regions',
 ]
+export const FACET_GROUPS = [
+  { key: 'where', facets: ['countries', 'regions', 'airports', 'routes', 'domestic', 'haul'] },
+  { key: 'who', facets: ['airlines', 'alliances'] },
+  { key: 'aircraft', facets: ['aircraft', 'families', 'makers', 'bodies'] },
+  { key: 'when', facets: ['period', 'months', 'departureBands', 'depHours', 'arrHours'] },
+] as const satisfies readonly { key: FacetGroupKey; facets: readonly FilterFacet[] }[]
 const ranked = (a: FacetOption, b: FacetOption) =>
   b.count - a.count || a.value.localeCompare(b.value, 'en')
 const calendar = (a: FacetOption, b: FacetOption) => Number(a.value) - Number(b.value)
@@ -141,7 +147,7 @@ export function buildFacetIndex(
         ? `${locale === 'ru' ? 'покинула' : 'left'} ${facetValueLabel('alliances', former.alliance, labels, locale)} ${former.leftYear}`
         : null
     if (membership)
-      option.sublabel = `${option.value} · ${membership} · ${locale === 'ru' ? 'на дату рейса' : 'as of flight'} ${date}`
+      option.sublabel = `${option.value} · ${membership} · ${locale === 'ru' ? 'последний перелёт' : 'last flight'} ${formatDateOnly(locale, date)}`
   }
   return FACET_ORDER.flatMap((facet) =>
     [...options.values()]

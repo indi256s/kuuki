@@ -20,8 +20,19 @@
 .kc-svg .stage [data-picked] .stage-value {
   fill: var(--text);
 }
+.kc-svg .stage .stage-axis {
+  stroke: var(--mark-ghost);
+}
 .stage-band {
   fill: var(--surface-inset);
+}
+.stage-reach {
+  display: none;
+}
+@media (pointer: coarse) {
+  .stage-reach {
+    display: inline;
+  }
 }
 
 .stage-bar {

@@ -23,6 +23,10 @@
   line-height: calc(28 / 22);
   font-weight: 600;
   text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.ov3-tile-heading > svg {
+  flex: none;
 }
 .ov3-tile-preview {
   display: contents;
@@ -39,7 +43,17 @@
   min-width: 0;
 }
 .ov3-section-sheet .ui-panel-header {
-  align-items: center;
+  align-items: start;
+}
+.ov3-section-sheet .ui-panel-header[data-title-row] {
+  flex-wrap: wrap;
+}
+.ov3-section-sheet .ui-panel-header[data-title-row] > div:first-child {
+  order: 1;
+  flex-basis: 100%;
+}
+.ov3-section-sheet .ui-panel-header[data-title-row] > .ov3-options {
+  margin-inline-start: auto;
 }
 .ov3-section-sheet .ui-panel-header .ui-icon-button {
   margin-block-start: 0;
@@ -55,20 +69,23 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 0 12px;
 }
-.ov3-sheet-name,
+.ov3-sheet-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
 .ov3-sheet-position {
   flex: none;
   white-space: nowrap;
 }
-.ov3-sheet-name {
-  flex-shrink: 1;
-  min-width: 0;
-  overflow: hidden;
+.ov3-sheet-comma {
+  font-size: 0;
 }
-@container (max-width: 214px) {
+@container (max-width: 13.375rem) {
   .ov3-sheet-position {
     position: absolute;
     width: 1px;
@@ -232,7 +249,7 @@
   line-height: 1.5rem;
 }
 .ov3-tile strong {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .ov3-sheet-filters {
   flex: none;

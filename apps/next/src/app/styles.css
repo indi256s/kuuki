@@ -351,12 +351,6 @@
   --cat-maker-yakovlev: #508b58;
   --cat-maker-other: #5e574f;
   --cat-maker-unknown: #7a726b;
-  --cat-region-africa: #9f8151;
-  --cat-region-americas: #844333;
-  --cat-region-antarctica: #4e586c;
-  --cat-region-asia: #945198;
-  --cat-region-europe: #558cb9;
-  --cat-region-oceania: #487a6d;
   --zero: var(--surface-inset);
   --skeleton: #d1d1d1;
   --missing: #837b74;
@@ -524,12 +518,6 @@
   --cat-maker-yakovlev: #a0cfa6;
   --cat-maker-other: #9b9084;
   --cat-maker-unknown: #a39a90;
-  --cat-region-africa: #e7bd7a;
-  --cat-region-americas: #d5725a;
-  --cat-region-antarctica: #8892a8;
-  --cat-region-asia: #d48dd8;
-  --cat-region-europe: #a6c9e7;
-  --cat-region-oceania: #71bca8;
   --zero: var(--surface-inset);
   --missing: #958b82;
   --brand-neutral: #958b82;
@@ -757,8 +745,14 @@
 html {
   background: var(--edge-top-background);
   scroll-behavior: smooth;
+  scroll-padding-block-end: calc(var(--tabbar-offset, 0px) + var(--space-4));
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+@media (min-width: 701px) {
+  html:has(.site-header) {
+    scroll-padding-block-start: calc(var(--header-block, var(--header-h)) + var(--space-4));
+  }
 }
 body {
   margin: 0;
@@ -766,7 +760,6 @@ body {
   background: var(--edge-bottom-background);
   color: var(--text);
   font: 400 0.9375rem/1.6 var(--font-sans);
-  font-variant-numeric: tabular-nums;
 }
 a {
   color: inherit;
@@ -776,6 +769,16 @@ input,
 select,
 textarea {
   font: inherit;
+}
+input:is(
+  [type='date'],
+  [type='time'],
+  [type='month'],
+  [type='number'],
+  [inputmode='numeric'],
+  [inputmode='decimal']
+) {
+  font-variant-numeric: tabular-nums;
 }
 button,
 a,
@@ -1212,6 +1215,7 @@ body:has(.member-route[data-airport-focused]) {
   --tabbar-offset: 0px;
   --toast-bottom-offset: 0px;
   --action-bar-bottom: max(12px, env(safe-area-inset-bottom));
+  scroll-padding-block-start: 0;
 }
 :root:has(.member-route[data-airport-focused]) .page-shell {
   padding-block-end: 0;

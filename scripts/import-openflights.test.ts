@@ -127,6 +127,24 @@ describe('OpenFlights catalog preservation', () => {
     if (content !== null) expect(readFileSync(target, 'utf8'), reason).toBe(content)
   })
 
+  it('keeps a hand-added flydubai row on a re-import', () => {
+    const { data, run } = fixture()
+    const flydubai = {
+      iata: 'FZ',
+      icao: 'FDB',
+      name: 'flydubai',
+      country: 'United Arab Emirates',
+      primaryColor: null,
+      alliance: null,
+      callsign: 'SKYDUBAI',
+      logoUrl: null,
+    }
+    writeFileSync(join(data, 'airlines.json'), JSON.stringify([airline, flydubai]))
+    const result = run()
+    expect(result.status, result.stderr).toBe(0)
+    expect(JSON.parse(readFileSync(join(data, 'airlines.json'), 'utf8'))).toContainEqual(flydubai)
+  })
+
   it('preserves manual fields and fills legacy airline fields; only missing files start empty', () => {
     const { data, run } = fixture()
     const result = run()

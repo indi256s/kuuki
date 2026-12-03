@@ -31,7 +31,7 @@ const snapshotSchema = strictObject({
   createdAt: number(),
   sourceUrl: string().check(refine((value) => /^\/overview(?:\?year=\d{4})?$/.test(value))),
   filter: overviewFilterSchema,
-  category: enumOf(['airlines', 'airports', 'routes']),
+  category: enumOf(['airlines', 'airports']),
   airport: nullable(string().check(regex(/^[A-Z]{3}$/))),
   mobileChapter: nullable(enumOf(DEFAULT_ORDER)),
   pageY: number().check(nonnegative()),

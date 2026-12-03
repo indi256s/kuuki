@@ -25,12 +25,11 @@
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--text-muted);
 }
-.ov3-pattern button:focus-visible,
-.ov3-pattern summary:focus-visible {
+.ov3-pattern button:not(.ui-disclosure-trigger):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
-.ov3-pattern button:active {
+.ov3-pattern button:not(.ui-disclosure-trigger):active {
   box-shadow: inset 0 0 0 2px var(--selection-contour);
 }
 .ov3-pattern-legend {
@@ -56,7 +55,7 @@
   box-shadow: inset 0 0 0 2px var(--selection-contour);
 }
 @media (forced-colors: active) {
-  .ov3-pattern button:active,
+  .ov3-pattern button:not(.ui-disclosure-trigger):active,
   .ov3-pattern-legend button[aria-pressed='true'] {
     box-shadow: none;
     border: 2px solid Highlight;
@@ -76,21 +75,26 @@
   font-weight: 500;
   text-align: end;
 }
-.ov3-pattern details {
+.ov3-pattern .ui-disclosure {
   margin-block-start: var(--space-2);
-}
-.ov3-pattern summary {
-  min-block-size: 44px;
-  align-content: center;
-  cursor: pointer;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
 }
 .ov3-pattern table {
   inline-size: 100%;
   font-size: 0.75rem;
   border-collapse: collapse;
   table-layout: fixed;
+}
+.ov3-pattern p + table {
+  margin-block-start: var(--space-4);
+}
+.ov3-pattern caption {
+  padding-block-end: var(--space-1);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+  text-align: start;
+  text-wrap: balance;
 }
 .ov3-pattern :is(th, td) {
   text-align: start;
@@ -110,8 +114,11 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+.ov3-pattern > .ov3-pattern-actions {
+  margin-block-start: var(--space-2);
+}
 @media (hover: hover) and (pointer: fine) {
-  .ov3-pattern button:hover {
+  .ov3-pattern button:not(.ui-disclosure-trigger):hover {
     box-shadow: inset 0 0 0 1px var(--text-muted);
   }
 }

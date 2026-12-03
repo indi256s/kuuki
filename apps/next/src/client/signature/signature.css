@@ -126,7 +126,7 @@
   place-items: center;
   padding: var(--space-4) var(--space-6);
 }
-@media (min-width: 700px) {
+@media (min-width: 701px) {
   .ticket:has(.ticket-stub) {
     grid-template-columns: minmax(0, 1fr) auto;
   }

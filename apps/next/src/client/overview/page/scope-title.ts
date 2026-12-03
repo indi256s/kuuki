@@ -1,4 +1,5 @@
 import { MAKER_NAMES } from '@kuuki/data/aircraft-makers'
+import { routeArrow } from '@kuuki/shared/overview/filter'
 import type { FacetKey, OverviewFilter } from '@kuuki/shared/overview/model'
 import { formatPeriodDate, formatNumber, monthName, type Locale } from '../../../lib/format'
 import { REGION_LABELS } from '../../passport/model'
@@ -56,6 +57,8 @@ function valueLabel(
       return labels.aircraft(code)
     case 'airports':
       return labels.airport(code)
+    case 'routes':
+      return routeArrow(code)
     case 'depHours':
     case 'arrHours':
       return `${formatNumber(locale, Number(value)).padStart(2, '0')}:00`

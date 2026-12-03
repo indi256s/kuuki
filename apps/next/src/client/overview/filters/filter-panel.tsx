@@ -1,9 +1,10 @@
 'use client'
 
 import { Anchor } from '@radix-ui/react-popover'
-import { ChevronLeft, ChevronRight } from '@keyline-icons/react'
+import { Check, ChevronLeft, ChevronRight } from '@keyline-icons/react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { formatNumber } from '../../../lib/format'
+import { S, t } from '../copy'
 import { referenceLabels } from '../labels'
 import { useOverview } from '../store/overview-context'
 import { Button } from '../../ui/button'
@@ -14,15 +15,20 @@ import { periodDays } from '@kuuki/shared/overview/range'
 import { DateRangePicker, type DateRangeValue } from '../../ui/date-range-picker'
 import { MakerSwatch, AllianceMark } from '../../ui/category-mark'
 import { useMobile } from '../../ui/use-mobile'
-import { facetName, type FilterFacet } from './chip-label'
+import { facetGroupName, facetName, type FilterFacet } from './chip-label'
 import {
   buildFacetIndex,
-  FACET_ORDER,
+  FACET_GROUPS,
   searchFacets,
   topPicks,
   type FacetOption,
 } from './facet-index'
+import { isPeriodActive } from './use-applied-facets'
 import './filters.css'
+
+type Landing = { on: 'options' } | { on: 'row'; facet?: FilterFacet }
+const firstOption = (allTime: HTMLElement | null, content: HTMLElement | null) =>
+  allTime ?? content?.querySelector<HTMLElement>('.ov-filter-option input')
 
 export function FilterPanel({
   anchor,
@@ -36,7 +42,9 @@ export function FilterPanel({
   const { payload, filter, actions, locale, isCurrent } = useOverview()
   const mobile = useMobile(),
     id = useId(),
-    input = useRef<HTMLInputElement>(null)
+    input = useRef<HTMLInputElement>(null),
+    content = useRef<HTMLDivElement>(null),
+    allTime = useRef<HTMLButtonElement>(null)
   const fallback = useRef(
     anchor.closest('.ov-filter-bar')?.querySelector<HTMLElement>('.ov-filter-add') ?? null,
   )
@@ -57,6 +65,20 @@ export function FilterPanel({
   const [browse, setBrowse] = useState(false),
     [custom, setCustom] = useState(false),
     [active, setActive] = useState(0)
+  const [landing, setLanding] = useState<Landing | null>(null)
+  useEffect(() => {
+    if (!landing) return
+    const root = content.current
+    const scroller = root?.closest<HTMLElement>('.ov-filter-popover, .ui-panel-body')
+    if (landing.on === 'options' && scroller) scroller.scrollTop = 0
+    const target =
+      landing.on === 'options'
+        ? firstOption(allTime.current, root)
+        : ((landing.facet
+            ? root?.querySelector<HTMLElement>(`[data-facet="${landing.facet}"]`)
+            : null) ?? root?.querySelector<HTMLElement>('[data-facet]'))
+    target?.focus()
+  }, [landing])
   const period = filter.period && 'from' in filter.period ? filter.period : null
   const source = JSON.stringify(period)
   const [rangeDraft, setRangeDraft] = useState<{ source: string; value: DateRangeValue } | null>(
@@ -72,6 +94,8 @@ export function FilterPanel({
     () => (payload ? buildFacetIndex(payload, referenceLabels(locale, payload.refs), locale) : []),
     [payload, locale],
   )
+  const available = useMemo(() => new Set(index.map((option) => option.facet)), [index])
+  const periodActive = isPeriodActive(filter)
   const searching = query.trim().length > 0
   const groups = searching
     ? searchFacets(index, query, locale)
@@ -127,9 +151,10 @@ export function FilterPanel({
       <span className="ov-filter-count">{formatNumber(locale, option.count)}</span>
     </>
   )
-  const title = locale === 'ru' ? 'Фильтры' : 'Filters'
+  const title =
+    facet && !searching ? facetName(facet, locale) : locale === 'ru' ? 'Фильтры' : 'Filters'
   const body = (
-    <div className="ov-filter-content" lang={locale}>
+    <div className="ov-filter-content" ref={content} lang={locale}>
       <label className="ov-filter-search" htmlFor={`${id}-search`}>
         {locale === 'ru' ? 'Поиск по всем фильтрам' : 'Search all filters'}
       </label>
@@ -201,7 +226,7 @@ export function FilterPanel({
                       }}
                     >
                       <span className="ov-filter-check" aria-hidden="true">
-                        {selected(option) ? '✓' : ''}
+                        {selected(option) ? <Check size={16} /> : null}
                       </span>
                       {details(option)}
                     </div>
@@ -216,6 +241,7 @@ export function FilterPanel({
           <Button
             variant="ghost"
             onClick={() => {
+              setLanding({ on: 'row', facet })
               setQuery('')
               setFacet(undefined)
               setBrowse(true)
@@ -230,6 +256,7 @@ export function FilterPanel({
           <Button
             variant="ghost"
             onClick={() => {
+              setLanding({ on: 'row', facet })
               setFacet(undefined)
               setBrowse(true)
               setCustom(false)
@@ -238,20 +265,20 @@ export function FilterPanel({
             <ChevronLeft size={16} aria-hidden="true" />
             {locale === 'ru' ? 'Все фильтры' : 'All filters'}
           </Button>
-          <h3>{facetName(facet, locale)}</h3>
           {facet === 'period' ? (
-            <Checkbox
-              className="ov-filter-option"
-              label={
-                <span className="ov-filter-option-text">
-                  {locale === 'ru' ? 'Всё время' : 'All time'}
-                </span>
-              }
-              checked={!filter.period}
-              onChange={() => {
-                if (isCurrent() && filter.period) actions.setPeriod(null)
+            <Button
+              ref={allTime}
+              variant="ghost"
+              static
+              className="ov-filter-all-time"
+              aria-current={periodActive ? undefined : 'true'}
+              icon={<Check size={16} aria-hidden="true" />}
+              onClick={() => {
+                if (isCurrent() && periodActive) actions.setPeriod(null)
               }}
-            />
+            >
+              {t(S.all, locale)}
+            </Button>
           ) : null}
           {index
             .filter((option) => option.facet === facet)
@@ -311,6 +338,7 @@ export function FilterPanel({
                       actions.setPeriod(null)
                       setRangeDraft(null)
                       setRangeError('')
+                      if (!custom) setLanding({ on: 'options' })
                     }
                   }}
                 />
@@ -320,18 +348,34 @@ export function FilterPanel({
         </>
       ) : (
         <div className="ov-filter-facets">
-          {FACET_ORDER.map((key) => (
-            <Button
-              key={key}
-              variant="ghost"
-              onClick={() => {
-                setFacet(key)
-                setCustom(false)
-              }}
-            >
-              {facetName(key, locale)} ›
-            </Button>
-          ))}
+          {FACET_GROUPS.map((group) => {
+            const shown = group.facets.filter((key) => key === 'period' || available.has(key))
+            return shown.length ? (
+              <div
+                key={group.key}
+                className="ov-filter-facet-group"
+                role="group"
+                aria-labelledby={`${id}-group-${group.key}`}
+              >
+                <h3 id={`${id}-group-${group.key}`}>{facetGroupName(group.key, locale)}</h3>
+                {shown.map((key) => (
+                  <Button
+                    key={key}
+                    variant="ghost"
+                    data-facet={key}
+                    onClick={() => {
+                      setLanding({ on: 'options' })
+                      setFacet(key)
+                      setCustom(false)
+                    }}
+                  >
+                    {facetName(key, locale)}
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </Button>
+                ))}
+              </div>
+            ) : null
+          })}
         </div>
       )}
     </div>
@@ -348,7 +392,6 @@ export function FilterPanel({
         title={title}
         closeLabel={closeLabel}
         className="ov-filter-sheet"
-        initialFocusRef={input}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           if (closing.current && isCurrent()) restoreTarget()?.focus()
@@ -377,7 +420,13 @@ export function FilterPanel({
         aria-label={title}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
-          input.current?.focus()
+          ;(
+            (initialFacet ? firstOption(allTime.current, content.current) : null) ?? input.current
+          )?.focus()
+        }}
+        onInteractOutside={(event) => {
+          const target = event.detail.originalEvent.target
+          if (target instanceof Node && anchor.contains(target)) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
           if (

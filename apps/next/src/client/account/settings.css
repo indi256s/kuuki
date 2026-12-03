@@ -292,6 +292,9 @@
   .settings-editor .ui-segmented {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 84px), 1fr));
   }
+  .settings-editor .ui-segment {
+    padding-inline: var(--space-2);
+  }
   .settings-export-row {
     align-items: stretch;
   }

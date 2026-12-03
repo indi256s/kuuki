@@ -160,7 +160,12 @@ export function SegmentedControl<T extends string>({
           }}
         >
           {option.icon}
-          {option.label}
+          <span
+            className="ui-segment-label"
+            data-text={typeof option.label === 'string' ? option.label : undefined}
+          >
+            <span>{option.label}</span>
+          </span>
         </button>
       ))}
     </div>

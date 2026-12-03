@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { computeOverview } from '@kuuki/shared/overview/compute'
 import type { OverviewPayload } from '@kuuki/shared/overview/model'
@@ -17,6 +17,13 @@ const column = (container: HTMLElement, name: string) => {
   )
   return { label: term?.textContent ?? '', value: term?.nextElementSibling?.textContent ?? '' }
 }
+const openDetails = (locale: 'en' | 'ru') =>
+  fireEvent.click(
+    screen.getByRole('button', {
+      name:
+        locale === 'en' ? 'Time zones, equator, Arctic Circle' : 'Пояса, экватор, полярный круг',
+    }),
+  )
 const ready = () => {
   const scope = computeOverview(fixture as OverviewPayload, {})
   if (scope.crossings.status !== 'ready') throw new Error('Fixture must unlock Crossings')
@@ -31,12 +38,19 @@ it.each(['en', 'ru'] as const)(
     data.locatedFlights = 0
     context.value = { scope, all: scope, filter: {}, locale, isCurrent: () => true }
     const { container, rerender } = render(<Section span="full" />)
+    openDetails(locale)
     const equator = locale === 'en' ? 'Equator crossings' : 'Пересечения экватора'
     const unavailable = locale === 'en' ? 'coordinates unavailable' : 'координаты неизвестны'
     const clocks = locale === 'en' ? 'Clocks shifted' : 'Сдвиг часов'
     expect(column(container, equator).value).toBe('—')
     expect(column(container, equator).label).toContain(unavailable)
     expect(column(container, clocks).value).toMatch(/\d/)
+    expect(
+      column(
+        container,
+        locale === 'en' ? 'Time zones at your airports' : 'Часовых поясов в ваших аэропортах',
+      ).value,
+    ).toMatch(locale === 'en' ? /^\d+ of 24$/ : /^\d+ из 24$/)
     data.locatedFlights = scope.figures.flights
     rerender(<Section span="full" />)
     expect(column(container, equator).value).toBe('0')
@@ -50,6 +64,7 @@ it('does not turn an unavailable route witness into an absence claim', () => {
   data.lastEquator = null
   context.value = { scope, all: scope, filter: {}, locale: 'en', isCurrent: () => true }
   const { container } = render(<Section span="full" />)
+  openDetails('en')
   expect(column(container, 'Equator crossings')).toEqual({
     label: 'Equator crossings · route unavailable',
     value: '2',
