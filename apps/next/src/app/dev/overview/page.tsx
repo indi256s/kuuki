@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { DevOverview } from './dev-overview'
 import type { OverviewPayload } from '@kuuki/shared/overview/model'
 import { DEFAULT_PREFS } from '@kuuki/shared/overview/prefs'
+import { getRequestLocale } from '../../../server/locale'
 
 export const dynamic = 'force-dynamic'
 export default async function DevOverviewPage({
@@ -25,12 +26,14 @@ export default async function DevOverviewPage({
               .default
   const prefs = structuredClone(DEFAULT_PREFS)
   if (fixture === 'zero') prefs.filter = { period: { years: [2016] }, airlines: ['QR'] }
+  const requested = locale === 'ru' || locale === 'en' ? locale : null
   return (
     <DevOverview
       payload={payload as OverviewPayload}
       prefs={prefs}
       theme={theme === 'dark' ? 'dark' : 'light'}
-      locale={locale === 'ru' ? 'ru' : 'en'}
+      locale={requested ?? (await getRequestLocale())}
+      pinLocale={requested !== null}
     />
   )
 }

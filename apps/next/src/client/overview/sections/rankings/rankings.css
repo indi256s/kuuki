@@ -10,16 +10,6 @@
 .ov3-rankings-bottom > div {
   min-width: 0;
 }
-.ov3-rankings-bottom > div > .ov3-chart-caption {
-  margin-bottom: var(--space-4);
-}
-.ov3-chart-caption {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.6;
-  font-weight: 600;
-  text-wrap: pretty;
-}
 .ov3-rankings button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

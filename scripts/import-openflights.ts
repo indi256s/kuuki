@@ -183,6 +183,7 @@ const PRIORITY_AIRLINES = new Set([
   'ZT',
   'EK',
   'EY',
+  'FZ',
   'QR',
   'SV',
   'GF',

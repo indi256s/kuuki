@@ -42,6 +42,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ov3-airline-legend-code {
+  margin-inline-end: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
 .ov3-airline-legend-count {
   color: var(--text);
   font-weight: 600;

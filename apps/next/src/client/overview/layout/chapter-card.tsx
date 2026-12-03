@@ -20,6 +20,7 @@ import { useOverview } from '../store/overview-context'
 import { TableView, type ChartTable } from '../charts/table-view'
 import { useChapter } from './chapter-context'
 import { FigureBoxContext, STAGE_BOX, cardLayout, type FigureBox } from './figure-box'
+import { holdSeparators } from './separators'
 import './chapter-card.css'
 
 export type ChapterCardDetails = {
@@ -37,11 +38,14 @@ export type ChapterCardProps = {
   hero: {
     value: string
     unit?: string
+    units?: readonly string[]
     caption: ReactNode
     only?: { label: string; onPress(): void } | null
     mono?: boolean
+    text?: boolean
   }
   rollValue?: boolean
+  onClear?: () => void
   chart: {
     caption: string
     toggle?: ReactNode
@@ -60,6 +64,7 @@ export function ChapterCard({
   figureButton,
   hero,
   rollValue,
+  onClear,
   chart,
   details,
   empty,
@@ -70,8 +75,22 @@ export function ChapterCard({
     blank = state === 'empty'
   const label = t(S.loading, locale)
   const card = useRef<HTMLDivElement>(null)
+  const heroBox = useRef<HTMLDivElement>(null)
+  const onlyMark = useRef<HTMLDivElement>(null)
   const pressedAt = useRef(0)
   const hasOnly = !!hero.only
+  const word = !!hero.text || /\p{L}/u.test(hero.value)
+  const split = span === 'sheet' && word && (!!rollValue || hasOnly)
+  useHeroFit(
+    heroBox,
+    onlyMark,
+    state === 'ready',
+    hasOnly,
+    split,
+    hero.value,
+    hero.unit,
+    hero.units?.join('\n') ?? '',
+  )
   useEffect(() => {
     if (hasOnly || Date.now() - pressedAt.current > 2000) return
     pressedAt.current = 0
@@ -99,12 +118,25 @@ export function ChapterCard({
       data-span={span}
       data-state={state}
       data-wide={wide ? '' : undefined}
+      data-picked={onClear && state === 'ready' ? '' : undefined}
       data-chart-layout={span === 'full' ? chart.layout : undefined}
       style={
         box === STAGE_BOX
           ? undefined
           : ({ '--figure-w': `${box.width}px`, '--figure-h': `${box.height}px` } as CSSProperties)
       }
+      onKeyDown={(event) => {
+        const target = event.target as Element
+        if (
+          !onClear ||
+          event.key !== 'Escape' ||
+          (event.defaultPrevented && !leftToCard.has(event.nativeEvent)) ||
+          !card.current?.contains(target)
+        )
+          return
+        if (target.closest('.ov3-card-only')) pressedAt.current = Date.now()
+        onClear()
+      }}
     >
       <div className="ov3-card-top">
         <div className="ov3-card-figure">
@@ -138,14 +170,16 @@ export function ChapterCard({
             <Skeleton height="100%" label={label} />
           </div>
         ) : (
-          <div className="ov3-card-hero" aria-live="polite">
+          <div ref={heroBox} className="ov3-card-hero" data-split={split ? '' : undefined}>
             <div
               className="ov3-card-value"
               data-mono={hero.mono || undefined}
+              data-text={hero.text || undefined}
+              data-word={word || undefined}
               data-only={hero.only ? '' : undefined}
             >
               <span className="ov3-card-value-text">
-                {span === 'full' && chart.layout === 'content' ? (
+                {hero.text || (span === 'full' && chart.layout === 'content') ? (
                   hero.value
                 ) : (
                   <SlotText key={epoch} value={hero.value} />
@@ -155,7 +189,7 @@ export function ChapterCard({
             </div>
             <div className="ov3-card-caption">{hero.caption}</div>
             {hero.only ? (
-              <div className="ov3-card-only">
+              <div ref={onlyMark} className="ov3-card-only">
                 <Button
                   dense
                   variant="secondary"
@@ -171,16 +205,24 @@ export function ChapterCard({
             ) : null}
           </div>
         )}
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {rollValue && state === 'ready' ? (
+            <>
+              {hero.value}
+              {hero.unit ? ` ${hero.unit}` : ''}. {hero.caption}
+            </>
+          ) : null}
+        </div>
       </div>
       {blank ? (
         span === 'full' && empty ? (
           <CardEmpty {...empty} />
         ) : null
-      ) : (
+      ) : loading || span !== 'full' || chart.plot != null || chart.toggle != null ? (
         <div className="ov3-card-chart">
           <div className="ov3-card-chart-header">
             <span className="ov3-card-chart-caption">
-              <span className="ov3-card-chart-caption-text">{chart.caption}</span>
+              <span className="ov3-card-chart-caption-text">{holdSeparators(chart.caption)}</span>
             </span>
             {chart.toggle}
           </div>
@@ -188,7 +230,7 @@ export function ChapterCard({
             {loading ? <Skeleton height="100%" label={label} /> : chart.plot}
           </div>
         </div>
-      )}
+      ) : null}
       {chart.table && state === 'ready' ? <TableView table={chart.table} /> : null}
       {details && state === 'ready' ? (
         <div className="ov3-card-details">
@@ -208,6 +250,154 @@ export function ChapterCard({
 }
 
 const STAGE = { wide: false, box: STAGE_BOX }
+const leftToCard = new WeakSet<Event>()
+
+export function leaveEscapeToCard(event: KeyboardEvent) {
+  if (!(event.target instanceof Element) || !event.target.closest('.ov3-card[data-picked]')) return
+  event.preventDefault()
+  leftToCard.add(event)
+}
+
+function useHeroFit(
+  box: RefObject<HTMLDivElement | null>,
+  mark: RefObject<HTMLDivElement | null>,
+  ready: boolean,
+  shown: boolean,
+  split: boolean,
+  value: string,
+  unit: string | undefined,
+  units: string,
+) {
+  const row = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!split) row.current = null
+    const hero = box.current
+    const line = hero?.querySelector<HTMLElement>('.ov3-card-value')
+    const text = line?.querySelector<HTMLElement>('.ov3-card-value-text')
+    if (!ready || !hero || !line || !text || typeof ResizeObserver !== 'function') return
+    const node = shown ? mark.current : null
+    const rest = line.querySelector<HTMLElement>('.ov3-card-unit')
+    const give = (room: number) => {
+      if (!node) return
+      hero.style.setProperty('--only-room', `${room}px`)
+      hero.style.setProperty('--only-w', `${node.getBoundingClientRect().width}px`)
+    }
+    const markBelow = () => {
+      hero.removeAttribute('data-unit-below')
+      hero.setAttribute('data-mark-row', '')
+      give(hero.getBoundingClientRect().width)
+    }
+    const fit = () => {
+      hero.removeAttribute('data-unit-below')
+      hero.removeAttribute('data-mark-row')
+      hero.style.removeProperty('--mark-block')
+      const size = parseFloat(getComputedStyle(text).fontSize)
+      const widths = words(text)
+      const longest = Math.max(0, ...widths)
+      if (size > 0 && longest > 0)
+        hero.style.setProperty('--word-em', String(Math.ceil((longest / size) * 100) / 100))
+      if (!node && !split) return
+      const width = hero.getBoundingClientRect().width
+      const gap = parseFloat(getComputedStyle(hero).columnGap) || 0
+      if (split) {
+        give(0)
+        const own = rest ? Math.ceil(extent(rest)) : 0
+        const every = units ? [...new Set(units.split('\n'))] : []
+        const widest = Math.max(own, ...probe(line, every, 'ov3-card-unit').map(Math.ceil))
+        const key = `${width} ${getComputedStyle(hero).fontSize}`
+        const kept = !units && row.current === key
+        if (!kept && !(widest > 0 && widest + gap + markFloor(hero).width > width))
+          return give(width - own)
+        row.current = key
+        markBelow()
+        if (!node) hero.style.setProperty('--mark-block', `${markFloor(hero).block}px`)
+        return
+      }
+      if (!node) return
+      const style = getComputedStyle(line)
+      if (style.display !== 'flex') {
+        const stepped = getComputedStyle(text)
+        const scale = size > 0 ? parseFloat(stepped.fontSize) / size || 1 : 1
+        const tail = widths.length === 1 ? parseFloat(stepped.marginInlineEnd) || 0 : 0
+        const first = Math.ceil((widths[0] ?? 0) * scale + tail)
+        give(width - first)
+        if (first + node.getBoundingClientRect().width + gap > width + 0.5) markBelow()
+        return
+      }
+      const own = extent(text)
+      give(width - own - (rest ? (parseFloat(style.columnGap) || 0) + extent(rest) : 0))
+      if (rest && rest.offsetTop >= text.offsetTop + text.offsetHeight) {
+        hero.setAttribute('data-unit-below', '')
+        give(width - own)
+      }
+      if (own - text.getBoundingClientRect().width > 0.05) markBelow()
+    }
+    fit()
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(fit)
+    })
+    for (const each of [hero, text, node]) if (each) observer.observe(each)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      hero.removeAttribute('data-unit-below')
+      hero.removeAttribute('data-mark-row')
+      for (const property of ['--only-room', '--only-w', '--word-em', '--mark-block'])
+        hero.style.removeProperty(property)
+    }
+  }, [box, mark, ready, shown, split, value, unit, units])
+}
+
+function words(text: HTMLElement): number[] {
+  if (text.querySelector('.ui-slot-text')) return [extent(text)]
+  return probe(text, (text.textContent ?? '').split(/[ \t\n]+/).filter(Boolean))
+}
+
+function probe(host: HTMLElement, texts: string[], className?: string): number[] {
+  if (!texts.length) return []
+  const sample = document.createElement('span')
+  if (className) sample.className = className
+  sample.style.position = 'absolute'
+  sample.style.visibility = 'hidden'
+  sample.style.whiteSpace = 'pre'
+  host.appendChild(sample)
+  const widths = texts.map((text) => {
+    sample.textContent = text
+    return sample.getBoundingClientRect().width
+  })
+  sample.remove()
+  return widths
+}
+
+function markFloor(hero: HTMLElement) {
+  const sample = document.createElement('div')
+  sample.className = 'ov3-card-only'
+  sample.style.position = 'absolute'
+  sample.style.visibility = 'hidden'
+  sample.style.setProperty('--only-room', '0px')
+  const button = sample.appendChild(document.createElement('span'))
+  button.className = 'ui-button'
+  button.dataset.dense = 'true'
+  button.style.inlineSize = '100vw'
+  button.appendChild(document.createElement('span')).textContent = 'x'
+  hero.appendChild(sample)
+  const { width, height } = sample.getBoundingClientRect()
+  const block = height + (parseFloat(getComputedStyle(sample).marginBlockStart) || 0)
+  sample.remove()
+  return { width, block }
+}
+
+function extent(part: Element) {
+  const start = part.getBoundingClientRect().left
+  return [...part.childNodes].reduce((end, child) => {
+    if (child instanceof Element) return Math.max(end, child.getBoundingClientRect().right - start)
+    const range = document.createRange()
+    range.selectNodeContents(child)
+    return Math.max(end, range.getBoundingClientRect().right - start)
+  }, 0)
+}
 
 function useCardLayout(
   card: RefObject<HTMLDivElement | null>,

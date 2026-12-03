@@ -42,19 +42,34 @@
 }
 
 .ov3-card-hero {
+  --only-slot: calc(var(--only-w, var(--only-max)) + var(--space-2));
   position: relative;
   min-width: 0;
+  min-block-size: var(--hero-block);
+  column-gap: var(--space-2);
+  container-type: inline-size;
 }
 .ov3-card-value {
+  --hero-fit: clamp(var(--hero-floor), 100cqi / var(--word-em, 0.01), var(--hero-size));
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   min-width: 0;
+  min-block-size: var(--hero-line);
+  min-block-size: 1lh;
   overflow: hidden;
   white-space: nowrap;
   color: var(--text);
+  font-size: var(--hero-fit);
+  line-height: var(--hero-line);
   font-weight: 600;
   letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+}
+.ov3-card-value:not([data-word]) {
+  --hero-floor: 0px;
+}
+.ov3-card-value .ui-slot-text {
+  font-variant-numeric: proportional-nums;
 }
 .ov3-card-value[data-mono] {
   font-family: var(--font-mono);
@@ -69,8 +84,7 @@
 .ov3-card-unit {
   flex: 0 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
   color: var(--text-muted);
   font-size: 1.375rem;
   line-height: 1.75rem;
@@ -78,6 +92,7 @@
   letter-spacing: 0;
 }
 .ov3-card-caption {
+  height: var(--hero-caption);
   margin: 0;
   overflow: hidden;
   color: var(--text-muted);
@@ -91,16 +106,97 @@
   inset-inline-end: 0;
   display: flex;
   align-items: center;
+  height: var(--hero-line);
 }
 .ov3-card {
-  --only-max: 112px;
-  --only-slot: calc(var(--only-max) + 8px);
+  --only-max: 152px;
+  --only-min: 112px;
+}
+.ov3-card[data-span='sheet'] {
+  --hero-size: 2.5rem;
+  --hero-floor: 1.75rem;
+  --hero-line: 2.75rem;
+  --hero-caption: 3rem;
+  --hero-block: calc(2 * var(--space-1) + var(--hero-line) + var(--hero-caption));
+}
+.ov3-card[data-span='full'] {
+  --hero-size: 3rem;
+  --hero-floor: 2.5rem;
+  --hero-line: 3.25rem;
+  --hero-caption: 4.5rem;
+  --hero-block: max(
+    calc(var(--figure-h, 160px) + var(--space-4)),
+    calc(var(--space-3) + var(--hero-line) + var(--hero-caption))
+  );
 }
 .ov3-card-value[data-only] {
   padding-inline-end: var(--only-slot);
 }
+.ov3-card-value[data-only] .ov3-card-unit {
+  white-space: nowrap;
+}
+.ov3-card-hero[data-unit-below] > .ov3-card-value[data-only] {
+  padding-inline-end: 0;
+}
+.ov3-card-hero[data-unit-below] > .ov3-card-value[data-only] > .ov3-card-value-text {
+  max-inline-size: calc(100% - var(--only-slot));
+}
+.ov3-card-hero[data-unit-below] > .ov3-card-value[data-only] > .ov3-card-unit {
+  flex-basis: 100%;
+  white-space: normal;
+}
+.ov3-card-hero:is([data-split], [data-mark-row]) {
+  --only-max: 100cqi;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'value value' '. only' 'caption caption';
+  align-content: start;
+}
+.ov3-card-hero[data-split] {
+  grid-template-rows: auto minmax(2rem, auto) auto;
+  grid-template-areas: 'value value' 'unit only' 'caption caption';
+}
+.ov3-card-hero[data-split][data-mark-row] {
+  grid-template-rows: auto minmax(2rem, auto) minmax(var(--mark-block, 0px), auto) auto;
+  grid-template-areas: 'value value' 'unit unit' '. only' 'caption caption';
+}
+.ov3-card-hero:is([data-split], [data-mark-row]) > .ov3-card-value {
+  grid-area: value;
+  padding-inline-end: 0;
+}
+.ov3-card-hero:is([data-split], [data-mark-row]) > .ov3-card-only {
+  position: static;
+  grid-area: only;
+  height: auto;
+}
+.ov3-card-hero[data-mark-row] > .ov3-card-only {
+  margin-block-start: var(--space-2);
+}
+.ov3-card-hero:is([data-split], [data-mark-row]) > .ov3-card-caption {
+  grid-area: caption;
+}
+.ov3-card-hero[data-split] > .ov3-card-value {
+  display: contents;
+}
+.ov3-card-hero[data-split] > .ov3-card-value > .ov3-card-value-text {
+  grid-area: value;
+}
+.ov3-card-hero[data-split] > .ov3-card-value > .ov3-card-unit {
+  grid-area: unit;
+  align-self: center;
+  white-space: normal;
+}
+.ov3-card[data-span='full'][data-chart-layout='content']
+  .ov3-card-hero[data-mark-row]
+  > .ov3-card-value[data-only]::before {
+  display: none;
+}
 .ov3-card-only .ui-button {
-  max-inline-size: var(--only-max);
+  max-inline-size: clamp(
+    var(--only-min),
+    var(--only-room, var(--only-max)) - var(--space-2),
+    var(--only-max)
+  );
 }
 .ov3-card-only .ui-button > span:not(.ui-button-icon) {
   display: block;
@@ -115,16 +211,20 @@
 }
 .ov3-card-chart-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  height: 32px;
+  gap: var(--space-2) var(--space-3);
+  min-block-size: 32px;
   container-type: inline-size;
 }
+.ov3-card-chart-header > :not(.ov3-card-chart-caption) {
+  margin-inline-start: auto;
+}
 .ov3-card-chart-caption {
-  flex: 1 1 0;
+  flex: 1 1 8.5rem;
   min-width: 0;
-  container-type: inline-size;
+  max-inline-size: max-content;
   color: var(--text-muted);
   font-size: 0.8125rem;
   line-height: 1.125rem;
@@ -132,20 +232,7 @@
 }
 .ov3-card-chart-caption-text {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@container (max-width: 63px) {
-  .ov3-card-chart-caption-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
+  text-wrap: balance;
 }
 @container (max-width: 299px) {
   .ov3-card-chart-header .ui-segmented[data-dense='true'] {
@@ -183,9 +270,6 @@
   line-height: 1.5rem;
   font-weight: 500;
 }
-.ov3-card-details .ui-disclosure-trigger {
-  margin-inline-start: -4px;
-}
 .ov3-card-details-loading {
   display: grid;
   align-content: center;
@@ -200,7 +284,8 @@
 }
 .ov3-card-columns {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
   margin: 0;
 }
 .ov3-card-columns > div {
@@ -209,18 +294,19 @@
   flex-direction: column-reverse;
   justify-content: flex-end;
   gap: 2px;
-  min-width: 0;
+  max-inline-size: 100%;
 }
 .ov3-card-columns dd {
   margin: 0;
+  overflow-wrap: break-word;
   color: var(--text);
   font-size: 1.375rem;
   line-height: 1.75rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
 }
 .ov3-card-columns dt {
+  contain: inline-size;
   color: var(--text-muted);
   font-size: 0.8125rem;
   line-height: 1.25rem;
@@ -233,36 +319,33 @@
 }
 
 .ov3-card[data-span='sheet'] .ov3-card-hero {
-  height: 96px;
+  padding-top: var(--space-1);
 }
 .ov3-card[data-span='sheet'] .ov3-card-value {
-  height: 44px;
-  margin-top: 4px;
-  font-size: 2.5rem;
-  line-height: 2.75rem;
   gap: 4px;
 }
+.ov3-card[data-span='sheet'] .ov3-card-value[data-text] {
+  --hero-size: 1.75rem;
+  --hero-floor: 1.375rem;
+}
 .ov3-card[data-span='sheet'] .ov3-card-caption {
-  position: absolute;
-  inset: 52px 0 auto;
-  min-height: 48px;
-  max-height: 48px;
+  height: 2lh;
+  margin-top: var(--space-1);
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 .ov3-card[data-span='sheet'] .ov3-card-only {
   top: 4px;
-  height: 44px;
 }
 .ov3-card[data-span='sheet'] .ov3-card-chart {
-  height: 216px;
-  margin-top: 16px;
+  min-block-size: 216px;
+  margin-top: var(--space-3);
 }
 .ov3-card[data-span='sheet'] .ov3-card-plot {
   height: 176px;
 }
 .ov3-card[data-span='sheet'] .ov3-card-empty {
-  height: 328px;
+  min-block-size: calc(var(--hero-block) + 228px);
 }
 .ov3-card[data-span='sheet'] .ov3-card-details {
   margin-top: 4px;
@@ -274,7 +357,7 @@
 .ov3-card[data-span='full'] .ov3-card-top {
   flex-direction: row;
   gap: 24px;
-  height: calc(var(--figure-h, 160px) + 32px);
+  min-block-size: calc(var(--figure-h, 160px) + 32px);
   padding-bottom: 16px;
 }
 .ov3-card[data-span='full'] .ov3-card-figure {
@@ -287,27 +370,20 @@
 }
 .ov3-card[data-span='full'] .ov3-card-hero {
   flex: 1;
-  height: calc(var(--figure-h, 160px) + 16px);
   padding-top: 8px;
 }
 .ov3-card[data-span='full'] .ov3-card-value {
-  height: 52px;
-  font-size: 3rem;
-  line-height: 3.25rem;
-  gap: 6px;
+  --value-gap: 6px;
+  gap: var(--value-gap);
 }
 .ov3-card[data-span='full'] .ov3-card-caption {
-  height: 72px;
+  height: 3lh;
   margin-top: 4px;
   -webkit-line-clamp: 3;
   line-clamp: 3;
 }
 .ov3-card[data-span='full'] .ov3-card-only {
   top: 8px;
-  height: 52px;
-}
-.ov3-card[data-span='full'] .ov3-card-chart {
-  height: 246px;
 }
 .ov3-card[data-span='full'] .ov3-card-plot {
   height: 206px;
@@ -322,13 +398,17 @@
 .ov3-card[data-span='full'] .ov3-card-details {
   padding-top: 24px;
 }
+.ov3-card[data-span='full'][data-state='ready']:not([data-chart-layout='content']) .ov3-card-plot {
+  height: auto;
+}
 .ov3-card[data-span='full'] .ov3-card-details-body {
   padding-block: 4px var(--space-2);
 }
 .ov3-card[data-span='full'] .ov3-card-coverage {
   padding-top: 12px;
 }
-.ov3-card[data-span='full'] .ov3-card-hero:has(> .ui-skeleton) {
+.ov3-card[data-span] .ov3-card-hero:has(> .ui-skeleton) {
+  height: var(--hero-block);
   padding-top: 0;
 }
 .ov3-card[data-span='full'] .ov3-card-figure-box:has(> .ui-skeleton) {
@@ -342,18 +422,46 @@
 }
 .ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-hero {
   height: auto;
+  min-block-size: 0;
 }
 .ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-value {
-  height: auto;
-  min-block-size: 52px;
-  flex-wrap: wrap;
   white-space: normal;
 }
 .ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-value-text {
   flex: 0 1 auto;
   overflow: visible;
   text-overflow: clip;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-value[data-only] {
+  display: block;
+  padding-inline-end: 0;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+}
+.ov3-card[data-span='full'][data-chart-layout='content']
+  .ov3-card-value[data-only]
+  .ov3-card-value-text {
+  font-size: var(--hero-fit);
+  line-height: var(--hero-line);
+  letter-spacing: -0.03em;
+}
+.ov3-card[data-span='full'][data-chart-layout='content']
+  .ov3-card-value[data-only]
+  .ov3-card-value-text:has(+ .ov3-card-unit) {
+  margin-inline-end: var(--value-gap);
+}
+.ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-value[data-only] .ov3-card-unit {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow: visible;
+  white-space: normal;
+}
+.ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-value[data-only]::before {
+  content: '';
+  float: inline-end;
+  inline-size: var(--only-slot);
+  block-size: var(--hero-line);
 }
 .ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-caption {
   display: block;
@@ -369,18 +477,8 @@
   height: auto;
   min-block-size: 206px;
 }
-.ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-chart-header {
-  height: auto;
-  min-block-size: 32px;
-  flex-wrap: wrap;
-}
 .ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-chart-caption {
   flex-basis: 12rem;
-}
-.ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-chart-caption-text {
-  overflow: visible;
-  white-space: normal;
-  text-overflow: clip;
 }
 .ov3-card[data-span='full'][data-chart-layout='content'] .ov3-card-plot > .ui-skeleton {
   min-block-size: 206px;
@@ -388,7 +486,7 @@
 
 .ov3-card[data-wide] {
   display: grid;
-  grid-template-columns: 636px minmax(0, 1fr);
+  grid-template-columns: minmax(636px, 1fr) var(--figure-w);
   grid-template-areas:
     'hero figure'
     'chart figure'
@@ -396,28 +494,27 @@
   grid-template-rows: auto auto 1fr;
   column-gap: 40px;
   --only-max: 200px;
+  --hero-size: 3.5rem;
+  --hero-floor: 3rem;
+  --hero-line: 3.75rem;
+  --hero-caption: 3rem;
+  --hero-block: calc(var(--space-1) + var(--hero-line) + var(--hero-caption));
 }
 .ov3-card[data-wide] .ov3-card-top {
   display: contents;
 }
 .ov3-card[data-wide] .ov3-card-hero {
   grid-area: hero;
-  height: 112px;
   margin-bottom: 16px;
   padding-top: 0;
 }
-.ov3-card[data-wide] .ov3-card-value {
-  height: 60px;
-  font-size: 3.5rem;
-  line-height: 3.75rem;
-}
 .ov3-card[data-wide] .ov3-card-caption {
-  height: 48px;
+  height: 2lh;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 .ov3-card[data-wide] .ov3-card-only {
-  top: 4px;
+  top: 0;
 }
 .ov3-card[data-wide] :is(.ov3-card-chart, .ov3-card-empty) {
   grid-area: chart;
@@ -436,7 +533,7 @@
 .ov3-card[data-wide] .ov3-card-figure-box {
   width: var(--figure-w);
   height: var(--figure-h);
-  margin: 0 auto;
+  margin: 0;
 }
 .ov3-card[data-wide] .ov3-card-figure-box:has(> .ui-skeleton) {
   height: var(--figure-h);

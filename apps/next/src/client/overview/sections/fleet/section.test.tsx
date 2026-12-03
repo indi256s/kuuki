@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { computeOverview } from '@kuuki/shared/overview/compute'
 import type { OverviewPayload } from '@kuuki/shared/overview/model'
 import fixture from '../../../../../../../packages/shared/src/overview/__fixtures__/n10.json'
-import { FleetRidgelines } from './section'
+import { FleetBodies, FleetRidgelines } from './section'
 import { ridgeProfile } from './helpers'
 
 const context = vi.hoisted(() => ({
@@ -71,6 +71,8 @@ it.each(['en', 'ru'] as const)(
       ),
     ).toBeInTheDocument()
     const chart = screen.getByRole('group', { name: caption })
+    const floor = (chart.closest('.kc')?.parentElement as HTMLElement).style.minHeight
+    expect(parseFloat(floor)).toBeLessThanOrEqual(parseFloat(chart.style.height))
     const targets = Array.from(chart.querySelectorAll('[data-chart-key]'))
     expect(targets.length).toBeGreaterThan(0)
     expect(targets.every((target) => target.getAttribute('aria-label')?.startsWith('A320 ·'))).toBe(
@@ -107,4 +109,24 @@ it('keeps zero-only recorded durations distinct from missing data and preserves 
   expect(screen.getByText('Exact duration recorded: 4 of 4 flights')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Add filter · A320' }))
   expect(add).toHaveBeenCalledExactlyOnceWith('families', 'A320')
+})
+
+it('names each body band by its maker, not its key, and groups the thousands of its total', () => {
+  const payload = structuredClone(fixture) as OverviewPayload
+  payload.rows = payload.rows.map((row) => ({ ...row, weight: 1000 }))
+  const all = computeOverview(payload, {})
+  context.current = {
+    scope: all,
+    all,
+    locale: 'en',
+    ownerKey: 'dev',
+    actions: { add: vi.fn() },
+    isCurrent: () => true,
+  } as unknown as typeof context.current
+  render(<FleetBodies />)
+  const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+  expect(names.length).toBeGreaterThan(0)
+  expect(names.some((name) => / · Airbus · /.test(name ?? ''))).toBe(true)
+  expect(names.every((name) => !/ · [a-z]/.test(name ?? ''))).toBe(true)
+  expect(screen.getByText(/^Narrowbody \d{1,3}(,\d{3})+$/)).toBeInTheDocument()
 })

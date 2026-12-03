@@ -10,6 +10,7 @@
   column-gap: 16px;
   row-gap: 0;
   align-items: start;
+  margin-block-end: calc(-1 * var(--space-4));
 }
 .ov3-bento[data-lanes='2'] > .ov3-frame {
   grid-row: span var(--ov-span, 1);
@@ -27,10 +28,9 @@
   margin-bottom: 16px;
   padding: 0 12px 0 24px;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
 }
 .ov3-section-header :is(button, a, input, select, textarea, [data-reorder-control]) {
-  touch-action: auto;
   cursor: auto;
 }
 .ov3-frame[data-dragging] .ov3-section-header {
@@ -113,10 +113,6 @@
   position: absolute;
   left: 4px;
   color: var(--text-muted);
-  visibility: hidden;
-}
-.ov3-section-header:focus-within .ov3-grip {
-  visibility: visible;
 }
 .ov3-section-body {
   padding-inline: 24px;
@@ -124,6 +120,9 @@
 .ov3-section-narrator {
   margin-top: 24px;
   padding-inline: 24px;
+}
+.ov3-section-narrator:empty {
+  display: none;
 }
 .ov3-section-narrator .narrator {
   margin: 0;
@@ -149,21 +148,22 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  row-gap: var(--space-1);
+  margin-block-start: var(--space-2);
+  padding-inline: var(--space-1);
+}
+.ov3-ending {
+  margin: 0;
+  margin-inline-end: auto;
+  padding-inline-end: var(--space-4);
+  line-height: 1.25rem;
 }
 .ov3-frame .ui-button:focus-visible,
 .ov3-hidden .ui-button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-@media (hover: hover) and (pointer: fine) {
-  .ov3-section-header:hover .ov3-grip {
-    visibility: visible;
-  }
-}
 @media (pointer: coarse) {
-  .ov3-grip {
-    visibility: visible;
-  }
   .ov3-section-header .ui-button,
   .ov3-hidden .ui-button {
     min-width: 44px;

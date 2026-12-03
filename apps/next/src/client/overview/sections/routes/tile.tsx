@@ -5,7 +5,7 @@ import type { TileSpan } from '../../mobile/tiles'
 import { useOverview } from '../../store/overview-context'
 import { copy, number, percent } from '../rankings/display'
 import { forms } from '../../copy'
-import { formatCount } from '../../../../lib/format'
+import { formatCount, noBreak } from '../../../../lib/format'
 import { usePassFigure } from './figure'
 import '../cookie.css'
 import '../../iso/passes.css'
@@ -35,7 +35,7 @@ export function Tile({ span }: { span: TileSpan }) {
         </p>
         {data.top && (
           <p className="ov3-cookie-detail">
-            {routeArrow(data.top.key)} ×{number(locale, data.top.count)}
+            {noBreak(`${routeArrow(data.top.key)} ×${number(locale, data.top.count)}`)}
           </p>
         )}
       </div>

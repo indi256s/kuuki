@@ -301,7 +301,7 @@ Complete compositions of scoped flights by aircraft manufacturer, haul and
 local departure schedule. Every flight contributes to the denominator, including
 unknown evidence. Day means 06:00–21:59 and night means 22:00–05:59 in the
 departure airport's local time; night departure does not imply overnight travel.
-Expanded filtered evidence compares against the entire lifetime journal.
+Expanded filtered evidence compares against the whole journal.
 
 ### Record cabinet
 

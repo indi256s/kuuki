@@ -4,12 +4,20 @@
 .ov3-record-inset {
   position: relative;
   background: var(--surface-inset);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 20px;
   min-inline-size: 0;
 }
 .ov3-record-inset p {
   margin: 8px 0 16px;
+}
+.ov3-record-inset > :first-child,
+.ov3-records .ui-disclosure-inner > :first-child {
+  margin-top: 0;
+}
+.ov3-record-inset > :last-child,
+.ov3-records .ui-disclosure-inner > :last-child {
+  margin-bottom: 0;
 }
 .ov3-record-inset strong {
   font-size: 2rem;
@@ -29,9 +37,14 @@
   font: 1.125rem var(--font-mono);
   color: var(--text);
   text-align: start;
+  white-space: nowrap;
+}
+.ov3-record-lead {
+  container-type: inline-size;
 }
 .ov3-record-lead .ov3-record-route {
-  font-size: 1.75rem;
+  font-size: clamp(1.375rem, 100cqi / (var(--route-ch) * 0.61), 1.75rem);
+  white-space: normal;
 }
 .ov3-record-small-grid {
   display: grid;
@@ -61,14 +74,14 @@
 .ov3-record-track i {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--mark-peak);
   border-radius: 4px;
 }
 .ov3-record-track b {
   position: absolute;
   width: 8px;
   height: 8px;
-  background: var(--accent);
+  background: var(--mark-peak);
   border-radius: 50%;
   transform: translateX(-50%);
   inset-block-start: 0;
@@ -77,7 +90,7 @@
   width: 2px;
   height: 16px;
   inset-block-start: -4px;
-  background: var(--mark-4);
+  background: var(--text);
   border-radius: 0;
 }
 .ov3-record-months {

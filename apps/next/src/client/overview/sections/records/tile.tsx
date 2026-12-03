@@ -1,10 +1,11 @@
 'use client'
-import { formatDuration } from '../../../../lib/format'
+import { formatDuration, noBreak } from '../../../../lib/format'
 import { IsoFigure } from '../../iso/iso-figure'
 import { foldedMap, mapPin } from '../../iso/map'
 import { useFigure } from '../../iso/use-figure'
 import type { TileSpan } from '../../mobile/tiles'
 import { useOverview } from '../../store/overview-context'
+import { joinParts } from '../../layout/separators'
 import { copy, number } from '../rankings/display'
 import '../cookie.css'
 import '../../iso/map.css'
@@ -24,11 +25,11 @@ export function Tile({ span }: { span: TileSpan }) {
       ),
   )
   if (!lead) return <p>—</p>
-  const route = `${lead.origin} → ${lead.destination}`
+  const route = noBreak(`${lead.origin} → ${lead.destination}`)
   const detail =
     lead.durationMinutes === null
       ? route
-      : `${route} · ${formatDuration(locale, lead.durationMinutes)}`
+      : joinParts(route, formatDuration(locale, lead.durationMinutes))
   return (
     <div className="ov3-cookie">
       <div className="ov3-cookie-figure">
@@ -42,7 +43,7 @@ export function Tile({ span }: { span: TileSpan }) {
           {copy(locale, 'Longest flight', 'Самый длинный перелёт')}
         </p>
         <p className="ov3-cookie-label ov3-cookie-half">
-          {copy(locale, 'Longest', 'Самый длинный')} · {route}
+          {joinParts(copy(locale, 'Longest', 'Самый длинный'), route)}
         </p>
         <p className="ov3-cookie-detail">{detail}</p>
       </div>

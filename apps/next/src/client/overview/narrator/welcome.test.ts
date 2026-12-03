@@ -53,8 +53,10 @@ describe('pickWelcomeLine triggers', () => {
     for (const line of seeds(FIXTURES.upcoming, 'en')) expect(line).toContain('1 flight booked')
   })
 
-  it('single: exactly one flown flight, with the en dash route', () => {
-    for (const line of seeds(FIXTURES.single, 'en')) expect(line).toContain('TBS–IST')
+  it('single: exactly one flown flight, origin first with an arrow that cannot wrap', () => {
+    for (const locale of ['en', 'ru'] as const)
+      for (const line of seeds(FIXTURES.single, locale))
+        expect(line).toContain('TBS\u00a0→\u00a0IST')
   })
 
   it('single wins over upcoming when a booked flight rides along', () => {
@@ -63,7 +65,7 @@ describe('pickWelcomeLine triggers', () => {
       seed: 'a',
       locale: 'en',
     })
-    expect(line).toContain('TBS–IST')
+    expect(line).toContain('TBS\u00a0→\u00a0IST')
   })
 
   it('big: ten flown flights, domestic or not', () => {
@@ -231,14 +233,14 @@ describe('corpus', () => {
       booked: '412 flights',
       since: '2009',
       city: 'Tallinn-ulemiste International',
-      route: 'TBS–IST',
+      route: 'TBS\u00a0→\u00a0IST',
     },
     ru: {
       flights: '412 перелётов',
       booked: '412 перелётов',
       since: '2009',
       city: 'Петропавловск-Камчатский',
-      route: 'TBS–IST',
+      route: 'TBS\u00a0→\u00a0IST',
     },
   }
   const entries = Object.entries(WELCOME_CORPUS).flatMap(([trigger, lines]) =>

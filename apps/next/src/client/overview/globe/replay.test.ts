@@ -1,5 +1,126 @@
 import { expect, it } from 'vitest'
-import { createReplaySchedule, fitYearTicks, monthAt, PLANE_MS, type TimelineItem } from './replay'
+import {
+  buildTimeline,
+  createReplaySchedule,
+  fitYearTicks,
+  monthAt,
+  monthCandidates,
+  monthEndMs,
+  PLANE_MS,
+  replayVisits,
+  type TimelineItem,
+} from './replay'
+
+it('finds a time in each month that lights every flight through that month and launches none', () => {
+  const durationMs = 12000
+  const timeline = buildTimeline(
+    [
+      {
+        key: 'first',
+        flightId: 1,
+        origin: 'AAA',
+        destination: 'BBB',
+        date: '2024-04-01',
+        weight: 1,
+      },
+      {
+        key: 'last',
+        flightId: 2,
+        origin: 'BBB',
+        destination: 'CCC',
+        date: '2024-04-30',
+        weight: 1,
+      },
+      { key: 'mid', flightId: 3, origin: 'CCC', destination: 'AAA', date: '2024-06-15', weight: 1 },
+      {
+        key: 'month',
+        flightId: null,
+        origin: 'AAA',
+        destination: 'CCC',
+        date: '2024-07',
+        weight: 2,
+      },
+    ],
+    durationMs,
+  )
+  const candidates = monthCandidates(timeline, durationMs)
+  expect(candidates.map((item) => item.month)).toEqual(['2024-04', '2024-05', '2024-06', '2024-07'])
+  const lit = candidates.map((candidate, index) => {
+    const time = monthEndMs(timeline, candidates, index, durationMs)
+    expect(time).toBeGreaterThanOrEqual(0)
+    expect(time).toBeLessThan(durationMs)
+    expect(monthAt(timeline, time, durationMs)).toBe(candidate.month)
+    const schedule = createReplaySchedule(timeline, durationMs)
+    schedule.seek(time)
+    const frame = schedule.advance(time)
+    expect(frame.planes).toEqual([])
+    return [...frame.arcs]
+  })
+  expect(lit).toEqual([
+    ['first', 'last'],
+    ['first', 'last'],
+    ['first', 'last', 'mid'],
+    ['first', 'last', 'mid', 'month'],
+  ])
+})
+
+it('fills a country as its flights are revealed, from its ground share up to its total', () => {
+  const airports = {
+    LHR: { country: 'GB' },
+    MAN: { country: 'GB' },
+    CDG: { country: 'FR' },
+    JFK: { country: 'US' },
+    XXX: { country: null },
+  }
+  const item = (
+    key: string,
+    origin: string,
+    destination: string,
+    weight: number,
+  ): TimelineItem => ({
+    key,
+    flightId: null,
+    origin,
+    destination,
+    date: '2024-01',
+    month: '2024-01',
+    weight,
+    startMs: 0,
+  })
+  const timeline = [
+    item('one', 'LHR', 'CDG', 1),
+    item('two', 'CDG', 'LHR', 2),
+    item('home', 'LHR', 'MAN', 1),
+    item('away', 'LHR', 'JFK', 1),
+    item('lost', 'XXX', 'YYY', 4),
+  ]
+  const countries = [
+    { code: 'GB', visits: 5 },
+    { code: 'FR', visits: 5 },
+    { code: 'DE', visits: 2 },
+  ]
+  const at = (...keys: string[]) => [...replayVisits(countries, timeline, new Set(keys), airports)]
+  expect(at()).toEqual([
+    ['GB', 0],
+    ['FR', 2],
+    ['DE', 2],
+  ])
+  expect(at('one', 'home')).toEqual([
+    ['GB', 2],
+    ['FR', 3],
+    ['DE', 2],
+  ])
+  expect(at('one', 'two', 'home', 'away', 'lost')).toEqual([
+    ['GB', 5],
+    ['FR', 5],
+    ['DE', 2],
+  ])
+  const suppressed = [{ code: 'GB', visits: 1 }]
+  expect([...replayVisits(suppressed, timeline, new Set(), airports)]).toEqual([['GB', 0]])
+  expect([...replayVisits(suppressed, timeline, new Set(['one', 'two']), airports)]).toEqual([
+    ['GB', 1],
+  ])
+})
 
 it('skips idle playback gaps and loop boundaries only after planes finish, while seeking keeps calendar time', () => {
   const timeline: TimelineItem[] = [

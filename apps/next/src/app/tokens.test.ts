@@ -9,8 +9,6 @@ import {
   MAKERS,
   MODES,
   NEUTRALS,
-  REGION_KEYS,
-  REGIONS,
   SURFACES,
   THEMES,
   type AccentKey,
@@ -174,7 +172,7 @@ describe.each(combos)('$mode / $accent tokens', ({ mode, accent }) => {
     expect(ratio(hex('--accent-foreground'), hex('--accent'))).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('keeps focus, comparison, makers, regions and the heat contour at 3:1 on every surface', () => {
+  it('keeps focus, comparison, makers and the heat contour at 3:1 on every surface', () => {
     const { background, surface, inset } = surfacesOf(decls)
     const marks = [
       '--focus',
@@ -184,12 +182,29 @@ describe.each(combos)('$mode / $accent tokens', ({ mode, accent }) => {
       '--brand-neutral',
       ...[1, 2, 3, 4, 5].map((n) => `--cmp-${n}`),
       ...MAKER_KEYS.map((key) => `--cat-maker-${key}`),
-      ...REGION_KEYS.map((key) => `--cat-region-${key}`),
     ]
     for (const name of marks) {
       for (const bg of [background, surface, inset]) {
         expect(ratio(hex(name), bg), `${name} on ${bg}`).toBeGreaterThanOrEqual(3)
       }
+    }
+  })
+
+  it('keeps the selection contour at 3:1 on the surface, the inset and the floating sheet', () => {
+    for (const name of ['--surface', '--surface-inset', '--surface-floating']) {
+      expect(
+        ratio(hex('--selection-contour'), hex(name)),
+        `--selection-contour on ${name}`,
+      ).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('keeps the heat contour at 3:1 against the map water and land', () => {
+    for (const name of ['--map-water', '--map-land']) {
+      expect(
+        ratio(hex('--heat-contour'), hex(name)),
+        `--heat-contour on ${name}`,
+      ).toBeGreaterThanOrEqual(3)
     }
   })
 
@@ -228,7 +243,6 @@ describe.each(MODES)('%s mode tokens', (mode) => {
     expect(hex('--text')).toBe(surfaces.text)
     expect(hex('--text-muted')).toBe(surfaces.muted)
     for (const key of MAKER_KEYS) expect(hex(`--cat-maker-${key}`)).toBe(MAKERS[mode][key])
-    for (const key of REGION_KEYS) expect(hex(`--cat-region-${key}`)).toBe(REGIONS[mode][key])
     const neutrals = NEUTRALS[mode]
     expect(hex('--zero')).toBe(neutrals.zero)
     expect(hex('--missing')).toBe(neutrals.missing)

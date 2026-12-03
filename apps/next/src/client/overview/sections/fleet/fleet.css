@@ -4,6 +4,25 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
+.ov3-fleet-family button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.ov3-fleet-family button::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, (1lh - 44px) / 2) 0;
+}
+.ov3-fleet-family button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .ov3-body-split {
   display: flex;
   gap: var(--space-2);

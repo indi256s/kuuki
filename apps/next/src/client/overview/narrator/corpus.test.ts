@@ -121,11 +121,22 @@ const journals: Record<string, { payload: OverviewPayload; filter: OverviewFilte
     payload: shaped(counted.map((row, i) => ({ ...row, airline: i % 2 ? 'EK' : 'TK' }))),
     filter: {},
   },
+  'scenario:one-month-gap': {
+    payload: shaped(
+      ['01', '02', '04', '05', '06'].map((month, i) => ({
+        ...counted[i],
+        date: `2025-${month}-01`,
+      })),
+    ),
+    filter: {},
+  },
 }
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(([, key]) => key).sort()
 const sentences = (text: string) => text.match(/[.!?…](?=\s+[A-ZА-ЯЁ{«"]|\s*$)/gu)?.length ?? 1
 const MAX_FILLED = 120
+const METHOD_WORDS =
+  /endpoint|denominator|\bbins?\b|occurrence|tally|scoped|displayed|recorded-airline|known-airline|known-body|classified|view total|untyped|top-family|unknown-maker|designation|(?<![а-яё])бин(?:а|ы|ов|ам|ами|ах)?(?![а-яё])|знаменател/i
 
 describe('corpus lint', () => {
   it('pairs every trigger with a triple and leaves no orphan lines', () => {
@@ -135,13 +146,14 @@ describe('corpus lint', () => {
   })
 
   for (const [id, triple] of Object.entries(CORPUS))
-    it(`${id} keeps one placeholder set, no literals and at most two sentences`, () => {
+    it(`${id} keeps one placeholder set, no literals, no method words and at most two sentences`, () => {
       const expected = placeholders(triple[0].en)
       for (const line of triple)
         for (const locale of ['en', 'ru'] as const) {
           const text = line[locale]
           expect(placeholders(text), text).toEqual(expected)
           expect(text.replace(/\{\w+\}/g, ''), text).not.toMatch(/\d/)
+          expect(text.replace(/\{\w+\}/g, ''), text).not.toMatch(METHOD_WORDS)
           expect(sentences(text), text).toBeLessThanOrEqual(2)
         }
       for (const { ru } of triple) {
@@ -149,6 +161,29 @@ describe('corpus lint', () => {
         expect(ru, ru).not.toMatch(/(^|[^а-яё])(ты|тебя|тебе|твой|твоя|твои)([^а-яё]|$)/i)
       }
     })
+
+  it('never closes a Russian sentence on a date word, which already ends in «г.»', () => {
+    for (const trigger of TRIGGERS)
+      for (const [key, kind] of Object.entries(trigger.words ?? {}))
+        if (kind !== 'month')
+          for (const { ru } of CORPUS[trigger.id]) expect(ru, trigger.id).not.toContain(`{${key}}.`)
+  })
+
+  it('names the main continent, not "the same continent"', () => {
+    expect(
+      CORPUS['crossings:continent-majority'].map((line) => `${line.en} ${line.ru}`).join(' '),
+    ).not.toMatch(/the same continent|на одном континенте/)
+  })
+
+  it('writes a directed pair with an arrow that cannot wrap, never an en dash', () => {
+    for (const [id, triple] of Object.entries(CORPUS))
+      for (const line of triple)
+        for (const locale of ['en', 'ru'] as const)
+          expect(line[locale], id).not.toMatch(/\{origin\}–\{destination\}/)
+    for (const line of CORPUS['records:longest-distance'])
+      for (const locale of ['en', 'ru'] as const)
+        expect(line[locale]).toContain('{origin}\u00a0→\u00a0{destination}')
+  })
 })
 
 describe('trigger simulation', () => {

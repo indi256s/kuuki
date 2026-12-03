@@ -2,18 +2,20 @@
 
 import { useState, type CSSProperties } from 'react'
 import { makerOf, type MakerKey } from '@kuuki/data/aircraft-makers'
-import { matches } from '@kuuki/shared/overview/filter'
+import { isEmptyFilter, matches } from '@kuuki/shared/overview/filter'
 import { totals } from '@kuuki/shared/overview/figures'
 import { SECTION_GATES } from '@kuuki/shared/overview/goals'
-import { formatCount, formatDuration } from '../../../../lib/format'
+import { formatCount, formatDuration, noBreak } from '../../../../lib/format'
 import { MakerSwatch } from '../../../ui/category-mark'
 import { Button } from '../../../ui/button'
 import { SegmentedControl } from '../../../ui/segmented-control'
 import { LazyChart } from '../../charts/lazy-chart'
-import { ArcWaffle } from '../../charts/arc-waffle'
-import { StageRows } from '../../charts/stage-rows'
-import { fill, forms } from '../../copy'
+import { ArcWaffle, waffleLegendRow } from '../../charts/arc-waffle'
+import { useTextScale } from '../../charts/use-width'
+import { StageRows, cutName, rowPitch } from '../../charts/stage-rows'
+import { S, forms, t } from '../../copy'
 import { ChapterCard } from '../../layout/chapter-card'
+import { holdSeparators } from '../../layout/separators'
 import { useReading } from '../../layout/use-reading'
 import { useOverview } from '../../store/overview-context'
 import { FleetBodies, FleetRidgelines } from '../fleet/section'
@@ -22,7 +24,7 @@ import type { Span } from '../registry'
 import { copy, filterLabel, flights, number } from '../rankings/display'
 import { FleetFigure, HangarsFigure } from './figure'
 import { hasDims } from '../../iso/fleet'
-import { makerRows, planSheds, shareText } from './model'
+import { makerBase, makerRows, planSheds, shareText } from './model'
 import './aircraft.css'
 
 type View = 'makers' | 'fleet'
@@ -47,6 +49,7 @@ const ordinal = (locale: 'en' | 'ru', n: number) => {
 export function Section({ span }: { span: Span }) {
   const { scope, all, payload, filter, locale, actions, isCurrent } = useOverview()
   const [view, setView] = useState<View>('makers')
+  const textScale = useTextScale()
   const makers = scope?.makers.status === 'ready' ? scope.makers.value : null
   const fleet = scope?.fleet.status === 'ready' ? scope.fleet.value : null
   const made = makers ? makerRows(makers) : null
@@ -91,10 +94,17 @@ export function Section({ span }: { span: Span }) {
   const gate = scope ? SECTION_GATES.aircraft.gate(scope) : null
   const state = !scope || !all ? 'loading' : makers && fleet && reading ? 'ready' : 'empty'
   const typeName = (key: string) => payload?.refs.aircraft[key]?.name ?? key
+  const scoped = !!scope && !isEmptyFilter(scope.filter)
 
   const title =
     view === 'makers'
-      ? copy(locale, 'All flights by maker', 'Все перелёты по производителям')
+      ? scoped
+        ? copy(
+            locale,
+            'All flights in this selection by maker',
+            'Все перелёты в выборке по производителям',
+          )
+        : copy(locale, 'All flights by maker', 'Все перелёты по производителям')
       : copy(locale, 'Most-flown types', 'Самые частые типы')
   const spoken = (row: Row) =>
     view === 'makers'
@@ -103,12 +113,14 @@ export function Section({ span }: { span: Span }) {
   const points = rows.map((row) => ({ key: row.key, datum: row, label: spoken(row) }))
   const plotHeight =
     view === 'makers' && span === 'full'
-      ? Math.max(238, points.length * 36 + 26)
+      ? Math.max(238, points.length * waffleLegendRow(textScale) + 26)
       : span === 'sheet'
         ? 176
         : 206
 
-  const rowHeight = span === 'sheet' ? 44 : plotHeight / Math.max(1, points.length)
+  const rowHeight =
+    span === 'sheet' ? rowPitch('sheet', points.length) : plotHeight / Math.max(1, points.length)
+  const rowsScroll = span === 'sheet' && points.length * rowHeight > plotHeight
 
   let value = '—',
     unit: string | undefined,
@@ -120,8 +132,8 @@ export function Section({ span }: { span: Span }) {
       unit = copy(locale, 'unknown', 'без производителя')
       caption = copy(
         locale,
-        `${shareText(reading.share)} of all flights have an unknown maker`,
-        `${shareText(reading.share)} всех перелётов с неизвестным производителем`,
+        `${noBreak(`${shareText(reading.share)} of`)} all flights${scoped ? ' in this selection' : ''} have an unknown maker`,
+        `${noBreak(`${shareText(reading.share)} всех`)} перелётов${scoped ? ' в выборке' : ''} с неизвестным производителем`,
       )
     } else if (view === 'makers') {
       value = shareText(reading.share)
@@ -130,39 +142,46 @@ export function Section({ span }: { span: Span }) {
         const others = known
           .filter((row) => row.key !== reading.key)
           .slice(0, 2)
-          .map((row) => `${makerName(row.key, locale)} ${shareText(row.share)}`)
+          .map((row) => noBreak(`${makerName(row.key, locale)} ${shareText(row.share)}`))
           .join(', ')
-        caption = others
-          ? others
-          : copy(
+        const top = fleet?.topTypes[0]
+        const count = top ? noBreak(`${top.key} ×${number(locale, top.flights)}`) : ''
+        caption = [
+          top ? copy(locale, `Most-flown type: ${count}`, `Самый частый тип: ${count}`) : null,
+          others ||
+            copy(
               locale,
-              `${shareText(reading.share)} of all flights`,
-              `${shareText(reading.share)} всех перелётов`,
-            )
+              `${noBreak(`${shareText(reading.share)} of`)} all flights${scoped ? ' in this selection' : ''}`,
+              `${noBreak(`${shareText(reading.share)} всех`)} перелётов${scoped ? ' в выборке' : ''}`,
+            ),
+        ]
+          .filter(Boolean)
+          .join(' · ')
       } else {
+        const makers = noBreak(formatCount(locale, known.length, forms.makersOf))
         caption = copy(
           locale,
-          `${flights(locale, reading.flights)} of ${number(locale, made?.total ?? 0)} · ${ordinal(locale, rank)} of ${formatCount(locale, known.length, forms.makersOf)}`,
-          `${flights(locale, reading.flights)} из ${number(locale, made?.total ?? 0)} · ${ordinal(locale, rank)} из ${formatCount(locale, known.length, forms.makersOf)}`,
+          `${flights(locale, reading.flights)} of ${number(locale, made?.total ?? 0)} · ${ordinal(locale, rank)} of ${makers}`,
+          `${flights(locale, reading.flights)} из ${number(locale, made?.total ?? 0)} · ${ordinal(locale, rank)} из ${makers}`,
         )
       }
     } else {
       value = number(locale, reading.flights)
-      unit = `× ${reading.key}`
-      const share = shareText(reading.share)
+      unit = noBreak(`× ${reading.key}`)
+      const share = copy(
+        locale,
+        `${noBreak(`${shareText(reading.share)} of flights`)} with an aircraft`,
+        `${noBreak(`${shareText(reading.share)} перелётов`)} с самолётом`,
+      )
       const who = hasDims(reading.key)
         ? typeName(reading.key)
         : `${typeName(reading.key)} (${copy(locale, 'body-class silhouette', 'силуэт класса самолёта')})`
       caption = r.isHeadline
-        ? copy(
-            locale,
-            `${who} · ${share} of flights with an aircraft`,
-            `${who} · ${share} перелётов с самолётом`,
-          )
+        ? `${who} · ${share}`
         : copy(
             locale,
-            `${who} · ${makerName(reading.maker, locale)} · ${share} of flights with an aircraft · ${ordinal(locale, rank)} most flown`,
-            `${who} · ${makerName(reading.maker, locale)} · ${share} перелётов с самолётом · ${ordinal(locale, rank)} по частоте`,
+            `${who} · ${makerName(reading.maker, locale)} · ${share} · ${ordinal(locale, rank)} most flown`,
+            `${who} · ${makerName(reading.maker, locale)} · ${share} · ${ordinal(locale, rank)} по частоте`,
           )
     }
   }
@@ -192,9 +211,8 @@ export function Section({ span }: { span: Span }) {
     ? [
         { value: number(locale, sum.flights), label: copy(locale, 'Flights', 'Перелёты') },
         {
-          value:
-            sum.km > 0 ? `${number(locale, Math.round(sum.km))} ${copy(locale, 'km', 'км')}` : '—',
-          label: copy(locale, 'Distance', 'Расстояние'),
+          value: sum.km > 0 ? number(locale, Math.round(sum.km)) : '—',
+          label: copy(locale, 'Distance, km', 'Расстояние, км'),
         },
         {
           value: sum.minutes > 0 ? formatDuration(locale, sum.minutes) : '—',
@@ -202,17 +220,19 @@ export function Section({ span }: { span: Span }) {
         },
       ]
     : []
+  const based = scope
+    ? noBreak(
+        `${number(locale, scope.coverage.typed)} ${copy(locale, 'of', 'из')} ${formatCount(locale, scope.coverage.total, forms.flightsOf)}`,
+      )
+    : ''
   const coverage =
-    scope && scope.coverage.typed < scope.coverage.total
-      ? fill(
-          copy(
-            locale,
-            'Based on {n} of {m} flights with an aircraft',
-            'По {n} из {m} перелётов с самолётом',
-          ),
-          { n: number(locale, scope.coverage.typed), m: number(locale, scope.coverage.total) },
-        )
-      : null
+    view === 'makers'
+      ? made
+        ? makerBase(locale, made.rows, made.total, scoped)
+        : null
+      : scope && scope.coverage.typed < scope.coverage.total
+        ? copy(locale, `Based on ${based} with an aircraft`, `По ${based} с самолётом`)
+        : null
 
   return (
     <div
@@ -245,7 +265,7 @@ export function Section({ span }: { span: Span }) {
         hero={{
           value,
           unit,
-          caption,
+          caption: holdSeparators(caption),
           only:
             reading && !r.isHeadline && !applied.includes(reading.key)
               ? {
@@ -255,6 +275,7 @@ export function Section({ span }: { span: Span }) {
               : null,
         }}
         rollValue={r.picked}
+        onClear={r.clear}
         chart={{
           caption: title,
           layout: 'content',
@@ -309,8 +330,8 @@ export function Section({ span }: { span: Span }) {
                     ariaLabel={title}
                     note={copy(
                       locale,
-                      '100 cells · rounded shares, exact counts in legend',
-                      '100 ячеек · округлённые доли, точные числа в легенде',
+                      '1 cell ≈ 1% of flights · exact counts in legend',
+                      '1 ячейка ≈ 1% перелётов · точные числа в легенде',
                     )}
                     onPick={(point) => r.pick(point.key)}
                     actions={(point) => [
@@ -319,7 +340,7 @@ export function Section({ span }: { span: Span }) {
                     tip={(selected) => <span>{selected[0].label}</span>}
                   />
                 ) : (
-                  <div className={span === 'sheet' ? 'ov3-aircraft-sheet-rows' : undefined}>
+                  <div className={rowsScroll ? 'ov3-aircraft-sheet-rows' : undefined}>
                     <StageRows
                       rowHeight={rowHeight}
                       points={points}
@@ -345,6 +366,7 @@ export function Section({ span }: { span: Span }) {
                         { label: filterLabel(locale), run: () => only(point.key) },
                       ]}
                       tip={(selected) => <span>{selected[0].label}</span>}
+                      preview={cutName}
                     />
                   </div>
                 )
@@ -353,7 +375,7 @@ export function Section({ span }: { span: Span }) {
           ),
         }}
         details={{
-          heading: copy(locale, 'Makers and fleet', 'Производители и парк'),
+          heading: copy(locale, 'Distance, time and all types', 'Расстояние, время и все типы'),
           columns,
           coverage,
           more: [
@@ -385,8 +407,8 @@ export function Section({ span }: { span: Span }) {
             gate?.status === 'below'
               ? copy(
                   locale,
-                  `Flights with a known aircraft ${number(locale, gate.have)} of ${number(locale, gate.need)} required`,
-                  `Перелётов с известным самолётом ${number(locale, gate.have)} из ${number(locale, gate.need)} нужных`,
+                  `Flights with a known aircraft ${noBreak(`${number(locale, gate.have)} of ${number(locale, gate.need)} required`)}`,
+                  `Перелётов с известным самолётом ${noBreak(`${number(locale, gate.have)} из ${number(locale, gate.need)} нужных`)}`,
                 )
               : copy(
                   locale,
@@ -401,7 +423,7 @@ export function Section({ span }: { span: Span }) {
                 if (isCurrent()) actions.clear()
               }}
             >
-              {copy(locale, 'Clear filter', 'Сбросить фильтр')}
+              {t(S.clearFilters, locale)}
             </Button>
           ),
         }}

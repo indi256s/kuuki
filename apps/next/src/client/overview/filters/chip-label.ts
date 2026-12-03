@@ -11,19 +11,28 @@ const NAMES: Record<FilterFacet, { en: string; ru: string }> = {
   airlines: { en: 'Airline', ru: 'Авиакомпания' },
   alliances: { en: 'Alliance', ru: 'Альянс' },
   routes: { en: 'Route', ru: 'Маршрут' },
-  aircraft: { en: 'Aircraft', ru: 'Самолёт' },
+  aircraft: { en: 'Aircraft type', ru: 'Тип самолёта' },
   families: { en: 'Family', ru: 'Семейство' },
   makers: { en: 'Manufacturer', ru: 'Производитель' },
   bodies: { en: 'Body type', ru: 'Тип фюзеляжа' },
   haul: { en: 'Haul', ru: 'Дальность' },
   domestic: { en: 'Domestic / international', ru: 'Внутренние / международные' },
-  departureBands: { en: 'Departure time', ru: 'Время вылета' },
+  departureBands: { en: 'Time of day', ru: 'Время суток' },
   depHours: { en: 'Departure hour', ru: 'Час вылета' },
   arrHours: { en: 'Arrival hour', ru: 'Час прилёта' },
   months: { en: 'Month', ru: 'Месяц' },
   regions: { en: 'Region', ru: 'Регион' },
 }
 export const facetName = (facet: FilterFacet, locale: Locale): string => NAMES[facet][locale]
+export type FacetGroupKey = 'where' | 'who' | 'aircraft' | 'when'
+const GROUP_NAMES: Record<FacetGroupKey, { en: string; ru: string }> = {
+  where: { en: 'Where', ru: 'Где' },
+  who: { en: 'Who', ru: 'С кем' },
+  aircraft: { en: 'Aircraft', ru: 'Самолёт' },
+  when: { en: 'When', ru: 'Когда' },
+}
+export const facetGroupName = (group: FacetGroupKey, locale: Locale): string =>
+  GROUP_NAMES[group][locale]
 export function facetValueLabel(
   facet: FilterFacet,
   value: string | number,

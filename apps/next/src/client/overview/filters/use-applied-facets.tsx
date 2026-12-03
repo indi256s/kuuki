@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, type ReactNode } from 'react'
+import type { OverviewFilter } from '@kuuki/shared/overview/model'
 import { formatPeriodDate, formatNumber } from '../../../lib/format'
 import { referenceLabels } from '../labels'
 import { scopeTitle } from '../page/scope-title'
@@ -17,6 +18,9 @@ export type AppliedFacet = {
   remove: () => void
 }
 
+export const isPeriodActive = (filter: OverviewFilter): boolean =>
+  !!filter.period && (!('years' in filter.period) || filter.period.years.length > 0)
+
 export function useAppliedFacets(): AppliedFacet[] {
   const { filter, payload, locale, actions, isCurrent } = useOverview()
   const labels = useMemo(() => referenceLabels(locale, payload?.refs), [locale, payload?.refs])
@@ -25,9 +29,7 @@ export function useAppliedFacets(): AppliedFacet[] {
     [payload, labels, locale],
   )
   return FACET_ORDER.filter((facet) =>
-    facet === 'period'
-      ? !!filter.period && (!('years' in filter.period) || filter.period.years.length > 0)
-      : !!filter[facet]?.length,
+    facet === 'period' ? isPeriodActive(filter) : !!filter[facet]?.length,
   ).map((facet) => {
     const values =
       facet === 'period'

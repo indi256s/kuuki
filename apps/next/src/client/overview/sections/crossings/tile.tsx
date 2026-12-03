@@ -1,4 +1,5 @@
 'use client'
+import { noBreak } from '../../../../lib/format'
 import { IsoFigure } from '../../iso/iso-figure'
 import { puzzle } from '../../iso/puzzle'
 import { useFigure } from '../../iso/use-figure'
@@ -39,7 +40,7 @@ export function Tile({ span }: { span: TileSpan }) {
             {copy(
               locale,
               `${continentName(lead.id, locale)} most`,
-              `Чаще всего — ${continentName(lead.id, locale)}`,
+              `Чаще всего${noBreak(' —')} ${continentName(lead.id, locale)}`,
             )}
           </p>
         )}

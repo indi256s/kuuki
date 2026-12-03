@@ -1,4 +1,4 @@
-import type { CountForms, Locale } from '../../lib/format'
+import { noBreak, type CountForms, type Locale } from '../../lib/format'
 
 type Pair = { en: string; ru: string }
 const p = (en: string, ru: string): Pair => ({ en, ru })
@@ -67,15 +67,6 @@ const visits: CountForms = {
     other: '{count} посещения',
   },
 }
-const waiting: CountForms = {
-  en: { one: '{count} waiting for a stamp', other: '{count} waiting for a stamp' },
-  ru: {
-    one: '{count} ждёт отметки',
-    few: '{count} ждут отметки',
-    many: '{count} ждут отметки',
-    other: '{count} ждут отметки',
-  },
-}
 const inDays: CountForms = {
   en: { one: 'In {count} day', other: 'In {count} days' },
   ru: {
@@ -85,25 +76,16 @@ const inDays: CountForms = {
     other: 'Через {count} дня',
   },
 }
-const earth: CountForms = {
-  en: { one: '{count} time around the Earth', other: '{count} times around the Earth' },
-  ru: {
-    one: '{count} раз вокруг Земли',
-    few: '{count} раза вокруг Земли',
-    many: '{count} раз вокруг Земли',
-    other: '{count} раза вокруг Земли',
-  },
-}
 const noAircraft: CountForms = {
   en: {
-    one: '{count} flight has no aircraft listed',
-    other: '{count} flights have no aircraft listed',
+    one: `${noBreak('{count} flight')} has no aircraft listed`,
+    other: `${noBreak('{count} flights')} have no aircraft listed`,
   },
   ru: {
-    one: 'У {count} рейса не указан самолёт',
-    few: 'У {count} рейсов не указан самолёт',
-    many: 'У {count} рейсов не указан самолёт',
-    other: 'У {count} рейсов не указан самолёт',
+    one: `${noBreak('У {count} рейса')} не указан самолёт`,
+    few: `${noBreak('У {count} рейсов')} не указан самолёт`,
+    many: `${noBreak('У {count} рейсов')} не указан самолёт`,
+    other: `${noBreak('У {count} рейсов')} не указан самолёт`,
   },
 }
 const showNext: CountForms = {
@@ -124,40 +106,31 @@ const aircraftSaved: CountForms = {
     other: 'Сохранено {count} самолёта.',
   },
 }
-const routesShown: CountForms = {
-  en: {
-    one: 'Showing the first {shown} of {count} route.',
-    other: 'Showing the first {shown} of {count} routes.',
-  },
+const shownFlights: CountForms = {
+  en: { one: 'Showing {count} flight', other: 'Showing {count} flights' },
   ru: {
-    one: 'Показаны первые {shown} из {count} маршрута.',
-    few: 'Показаны первые {shown} из {count} маршрутов.',
-    many: 'Показаны первые {shown} из {count} маршрутов.',
-    other: 'Показаны первые {shown} из {count} маршрута.',
+    one: 'Показан {count} перелёт',
+    few: 'Показано {count} перелёта',
+    many: 'Показано {count} перелётов',
+    other: 'Показано {count} перелёта',
   },
 }
-const unplaced: CountForms = {
-  en: {
-    one: '{count} route has no known airport position and is not drawn.',
-    other: '{count} routes have no known airport position and are not drawn.',
-  },
+const shownGround: CountForms = {
+  en: { one: 'Showing {count} ground trip', other: 'Showing {count} ground trips' },
   ru: {
-    one: '{count} маршрут без известных координат аэропорта не показан.',
-    few: '{count} маршрута без известных координат аэропорта не показаны.',
-    many: '{count} маршрутов без известных координат аэропорта не показаны.',
-    other: '{count} маршрута без известных координат аэропорта не показаны.',
+    one: 'Показана {count} поездка по земле',
+    few: 'Показано {count} поездки по земле',
+    many: 'Показано {count} поездок по земле',
+    other: 'Показано {count} поездки по земле',
   },
 }
-const durationKnown: CountForms = {
-  en: {
-    one: 'Duration known for {known} of {count} flight',
-    other: 'Duration known for {known} of {count} flights',
-  },
+const groundTrips: CountForms = {
+  en: { one: '{count} ground trip', other: '{count} ground trips' },
   ru: {
-    one: 'Время известно для {known} из {count} перелёта',
-    few: 'Время известно для {known} из {count} перелётов',
-    many: 'Время известно для {known} из {count} перелётов',
-    other: 'Время известно для {known} из {count} перелётов',
+    one: '{count} поездка по земле',
+    few: '{count} поездки по земле',
+    many: '{count} поездок по земле',
+    other: '{count} поездки по земле',
   },
 }
 
@@ -166,78 +139,42 @@ export const forms = {
   flightsOf,
   makersOf,
   routes,
-  routesShown,
-  unplaced,
   airports,
   countries,
   visits,
-  waiting,
   inDays,
-  earth,
   noAircraft,
-  durationKnown,
   showNext,
   aircraftSaved,
+  shownFlights,
+  shownGround,
+  groundTrips,
 }
 
 export const S = {
-  heading: p('Overview', 'Обзор'),
   eyebrow: p('Your journeys', 'Ваши путешествия'),
-  lead: p('The shape of your flying, at a glance.', 'Ваши полёты одним взглядом.'),
   period: p('Period', 'Период'),
   all: p('All time', 'Всё время'),
-  earlier: p('Earlier years', 'Более ранние годы'),
+  periodFiltered: p('Filtered by period', 'Фильтр по периоду'),
+  periodClear: p('Clear', 'Сбросить'),
+  periodClearName: p('Clear period', 'Сбросить период'),
+  clearAll: p('Clear all', 'Сбросить всё'),
+  clearFilters: p('Clear filters', 'Сбросить фильтры'),
   loading: p('Loading overview…', 'Загружаем обзор…'),
 
-  failed: p(
-    'The overview could not be loaded. Your flights are saved in the journal.',
-    'Не удалось загрузить обзор. Перелёты сохранены в журнале.',
-  ),
   retry: p('Try again', 'Повторить'),
-  pending: p(
-    'Recent changes are still being prepared. Figures may lag behind your journal.',
-    'Последние изменения ещё обрабатываются. Цифры могут отставать от журнала.',
-  ),
-  error: p(
-    'Some figures could not be refreshed. Your saved flights remain in the journal.',
-    'Часть цифр не обновилась. Сохранённые перелёты остаются в журнале.',
-  ),
   countriesUpdating: p('Country figures are updating.', 'Данные о странах обновляются.'),
 
-  nextFlight: p('Next flight', 'Следующий перелёт'),
   today: p('Today', 'Сегодня'),
   tomorrow: p('Tomorrow', 'Завтра'),
-  arrivedPrompt: p('Did you arrive?', 'Вы долетели?'),
-  reviewQueue: p('Review in Journal', 'Открыть в журнале'),
-  editFlight: p('Edit flight', 'Изменить перелёт'),
-  queueStale: p(
-    'The confirmation queue could not be refreshed. What you see may be out of date.',
-    'Не удалось обновить очередь подтверждения. Показанное может быть устаревшим.',
-  ),
-  queueChecking: p('Checking the confirmation queue.', 'Проверяем очередь подтверждения.'),
-  queueUnavailable: p(
-    'The confirmation queue could not be loaded.',
-    'Не удалось загрузить очередь подтверждения.',
-  ),
-  moreWaiting: p('Other flights are waiting too.', 'Ждут и другие перелёты.'),
 
   figures: p('Totals for the period', 'Итоги за период'),
   flights: p('Flights', 'Перелёты'),
-  distance: p('Distance', 'Расстояние'),
   countries: p('Countries and territories', 'Страны и территории'),
-  archivedIncluded: p('Includes archived flight evidence', 'Включая архивные данные о перелётах'),
-  time: p('Time in the air', 'Время в воздухе'),
-  hours: p('h', 'ч'),
-  updating: p('Updating', 'Обновляется'),
-  durationUnknown: p('Duration not recorded', 'Время не указано'),
-  firstYear: p('First year', 'Первый год'),
-  unchanged: p('No change vs {year}', 'Без изменений к {year}'),
-  vs: p('vs {year}', 'к {year}'),
 
   map: p('Places by air', 'Места по воздуху'),
   globeLoading: p('Loading globe…', 'Загружаем глобус…'),
   globeUnavailable: p('Globe unavailable.', 'Глобус недоступен.'),
-  mapLink: p('Open Passport map', 'Открыть карту паспорта'),
   legend: p('Visits per country', 'Посещений на страну'),
   legendAll: p('Flights and trips per country', 'Перелётов и поездок на страну'),
   legendFlights: p('Flights per country', 'Перелётов на страну'),
@@ -254,45 +191,27 @@ export const S = {
     'No ground trips match these filters',
     'Под эти фильтры не подходит ни одна поездка по земле',
   ),
+  zeroTitle: p('Nothing matches', 'Ничего не нашлось'),
   scopeShownAll: p('Showing all travel', 'Показаны все поездки'),
   scopeShownFlights: p('Showing flights', 'Показаны перелёты'),
   scopeShownGround: p(
-    'Showing ground trips; flight chapters are hidden',
-    'Показаны поездки по земле, главы о перелётах скрыты',
+    'Showing ground trips; flight sections are hidden',
+    'Показаны поездки по земле, разделы о перелётах скрыты',
   ),
   flightsOnly: p('Below: flights only', 'Ниже — только перелёты'),
-  countryList: p('Countries on the map', 'Страны на карте'),
+  groundChapters: p(
+    'Sections cover flights only, so Ground has none.',
+    'Разделы рассказывают только о перелётах, поэтому в режиме «По земле» их нет.',
+  ),
+  showAllTravel: p('Show all travel', 'Показать все поездки'),
+  inJournal: p('in your journal', 'в вашем журнале'),
+  since: p('since {date}', 'с {date}'),
+  sinceSecond: p('since {date}', 'со {date}'),
   noCountries: p('No countries yet.', 'Пока нет стран.'),
-  routesUpdating: p('Route lines are updating.', 'Линии маршрутов обновляются.'),
-  routesUnavailable: p(
-    'Route lines are unavailable right now. Countries are still shown.',
-    'Линии маршрутов сейчас недоступны. Страны по-прежнему показаны.',
-  ),
 
-  notable: p('Notable', 'Заметное'),
-  longest: p('Longest flight', 'Самый длинный перелёт'),
-  frequent: p('Most frequent route', 'Самый частый маршрут'),
   newCountries: p('New countries in {year}', 'Новые страны за {year}'),
-  newWaiting: p('waiting for a stamp', 'ждёт отметки'),
-  moreCountries: p('and {count} more', 'и ещё {count}'),
-  favoriteAirline: p('Favorite airline', 'Любимая авиакомпания'),
-  noInsights: p(
-    'More journeys will reveal a pattern.',
-    'После нескольких перелётов появится картина.',
-  ),
 
-  rankings: p('Frequent flyers', 'Частые спутники'),
-  airlines: p('Airlines', 'Авиакомпании'),
-  airports: p('Airports', 'Аэропорты'),
-  aircraft: p('Aircraft', 'Самолёты'),
-  manufacturers: p('By manufacturer', 'По производителям'),
-  all_: p('All', 'Все'),
-  noRanking: p('Nothing recorded for this period yet.', 'За этот период пока ничего не указано.'),
   reviewReload: p('Review the refreshed list', 'Проверить обновлённый список'),
-  reviewRetained: p(
-    'Unsaved suggestions and retry outcomes remain in this review.',
-    'Несохранённые предложения и результаты для повторной попытки остаются в этой проверке.',
-  ),
   reviewWorking: p(
     'Search or save in progress. Please wait.',
     'Идёт поиск или сохранение. Подождите.',
@@ -334,31 +253,9 @@ export const S = {
   ),
   close: p('Close', 'Закрыть'),
 
-  rhythm: p('Rhythm', 'Ритм'),
-  last12: p('Last 12 months', 'Последние 12 месяцев'),
-  busiest: p('Busiest month: {month}, {flights}.', 'Больше всего перелётов: {month}, {flights}.'),
-  quiet: p('No flights in this period.', 'В этом периоде перелётов нет.'),
-  regions: p('Regions', 'Регионы'),
-  regionOf: p('{pressed} of {total}', '{pressed} из {total}'),
-  regionWaiting: p('+{count} waiting', '+{count} ждёт'),
-
   emptyTitle: p('First flight', 'Первый перелёт'),
-  emptyBody: p(
-    'Import a booking or boarding pass, or add a flight by hand.',
-    'Импортируйте бронь или посадочный талон либо добавьте перелёт вручную.',
-  ),
-  firstRunNote: p(
-    'Nothing reaches your journal until you confirm it.',
-    'В журнал ничего не попадёт без вашего подтверждения.',
-  ),
   import: p('Import flights', 'Импортировать перелёты'),
   add: p('Add manually', 'Добавить вручную'),
-  sampleLabel: p(
-    'Sample data, not your flights. This is how your overview will look.',
-    'Пример с условными данными, не ваши перелёты. Так будет выглядеть ваш обзор.',
-  ),
-  noYear: p('No flights in {year}.', 'В {year} году перелётов нет.'),
-  noYearHint: p('Choose another period above.', 'Выберите другой период выше.'),
 } as const
 
 export const legendFor = (hasGround: boolean, scope: 'all' | 'flights' | 'ground') =>

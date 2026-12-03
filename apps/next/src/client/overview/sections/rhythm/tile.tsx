@@ -2,8 +2,9 @@
 import { IsoFigure } from '../../iso/iso-figure'
 import type { TileSpan } from '../../mobile/tiles'
 import { useFigure } from '../../iso/use-figure'
-import { monthName } from '../../../../lib/format'
+import { monthTitle, noBreak } from '../../../../lib/format'
 import { useOverview } from '../../store/overview-context'
+import { joinParts } from '../../layout/separators'
 import { copy, flights } from '../rankings/display'
 import { stamperFigure } from './figure'
 import { monthMarks, monthTotals } from './marks'
@@ -28,16 +29,21 @@ export function Tile({ span }: { span: TileSpan }) {
       </div>
       <div className="ov3-cookie-text">
         <strong className="ov3-cookie-value">
-          {busiest ? monthName(locale, busiest.month) : '—'}
+          {busiest ? monthTitle(locale, busiest.month) : '—'}
         </strong>
         <p className="ov3-cookie-label">
-          {copy(locale, 'Busiest month', 'Самый активный месяц')}
-          {busiest ? ` · ${flights(locale, busiest.flights)}` : ''}
+          {joinParts(
+            copy(locale, 'Busiest month', 'Самый активный месяц'),
+            ...(data.years.length > 1 ? [copy(locale, 'all years', 'все годы')] : []),
+            ...(busiest ? [flights(locale, busiest.flights)] : []),
+          )}
         </p>
         {gap && (
           <p className="ov3-cookie-detail">
-            {copy(locale, 'Longest gap', 'Самый длинный перерыв')} · {gap.months}{' '}
-            {copy(locale, 'mo', 'мес.')}
+            {joinParts(
+              copy(locale, 'Longest gap', 'Самый длинный перерыв'),
+              noBreak(`${gap.months} ${copy(locale, 'mo', 'мес.')}`),
+            )}
           </p>
         )}
       </div>

@@ -36,7 +36,7 @@ export function ShiftYears({
   }
   const caption = copy(locale, 'Clock change per year · hours', 'Сдвиг часов по годам · часы')
   return (
-    <LazyChart height={284} label={caption}>
+    <LazyChart height={220} label={caption}>
       {(inView) => (
         <KuukiChart
           points={points}

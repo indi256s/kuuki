@@ -6,6 +6,8 @@ export function visitBucket(count: number): VisitBucket {
   return count <= 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 9 ? 3 : 4
 }
 
+export const bucketIsWeak = (bucket: number) => bucket >= 1 && bucket <= 3
+
 export const BUCKET_TOKENS = [
   '--map-land',
   '--map-bucket-1',

@@ -10,19 +10,24 @@ export type DotRingSegment<T> = {
   kind: 'marked' | 'rest' | 'unknown'
   color: string
   marker: SlotMarker
+  code?: string
 }
 
 const GEOMETRY = {
-  full: { size: 240, pitch: 11, dot: 3.6, rings: 5 },
-  sheet: { size: 168, pitch: 9, dot: 3.2, rings: 4 },
+  full: { size: 240, pitch: 11, dot: 3.6, rings: 5, pad: 20 },
+  sheet: { size: 168, pitch: 9, dot: 3.2, rings: 4, pad: 0 },
 }
 export type DotRingSpan = keyof typeof GEOMETRY
-export const dotRingSize = (span: DotRingSpan) => GEOMETRY[span].size
+export const dotRingSize = (span: DotRingSpan, labelled = false) =>
+  GEOMETRY[span].size + (labelled ? 2 * GEOMETRY[span].pad : 0)
 const MIN_PITCH = 9,
   COMFORT_PITCH = 14
 const GAP = 0.07
 const EDGE = 5
 const TAU = Math.PI * 2
+const CODE_OFFSET = 12,
+  CODE_CHAR = 7.2,
+  CODE_CLEAR = 6
 
 export type DotRingPlan = {
   span: DotRingSpan
@@ -95,19 +100,30 @@ export type ArcDotRingProps<T> = {
   mark: (point: ChartPoint<T>) => SVGProps<SVGGElement>
   highlightKey?: string | null
   centre?: { value: string; label: string } | null
+  labelled?: boolean
 }
 
-export function ArcDotRing<T>({ segments, plan, mark, highlightKey, centre }: ArcDotRingProps<T>) {
-  const { size, dot } = GEOMETRY[plan.span]
+export function ArcDotRing<T>({
+  segments,
+  plan,
+  mark,
+  highlightKey,
+  centre,
+  labelled,
+}: ArcDotRingProps<T>) {
+  const { size, dot } = GEOMETRY[plan.span],
+    pad = labelled ? GEOMETRY[plan.span].pad : 0,
+    origin = size / 2 + pad
   const innermost = plan.radii[plan.radii.length - 1],
     hole = innermost - dot - 6,
-    reach = dot + 3
+    reach = dot + 3,
+    codeRadius = plan.radii[0] + dot + CODE_OFFSET
   const whole = plan.dots.filter((dots) => dots > 0).length === 1
   const room = Math.max(4, Math.floor((hole * 2 * 0.92) / 6.9))
   const label =
     centre && centre.label.length > room ? `${centre.label.slice(0, room - 1)}…` : centre?.label
   return (
-    <g transform={`translate(${size / 2},${size / 2})`} data-span={plan.span}>
+    <g transform={`translate(${origin},${origin})`} data-span={plan.span}>
       {segments.map((segment, index) => {
         const { start, end } = plan.angles[index],
           dots = plan.dots[index]
@@ -124,6 +140,14 @@ export function ArcDotRing<T>({ segments, plan, mark, highlightKey, centre }: Ar
           whole ? 0 : middle - half,
           whole ? TAU : middle + half,
         )
+        const code =
+          pad > 0 &&
+          !whole &&
+          segment.kind === 'marked' &&
+          segment.code &&
+          (end - start) * codeRadius >= segment.code.length * CODE_CHAR + CODE_CLEAR
+            ? segment.code
+            : null
         return (
           <g
             key={segment.point.key}
@@ -161,6 +185,19 @@ export function ArcDotRing<T>({ segments, plan, mark, highlightKey, centre }: Ar
               data-kc-edge=""
               style={{ '--kc-edge-max': '2px' } as CSSProperties}
             />
+            {code ? (
+              <text
+                className="dot-ring-code"
+                x={+(codeRadius * Math.cos(middle - Math.PI / 2)).toFixed(2)}
+                y={+(codeRadius * Math.sin(middle - Math.PI / 2)).toFixed(2)}
+                textAnchor="middle"
+                dominantBaseline="central"
+                aria-hidden="true"
+                pointerEvents="none"
+              >
+                {code}
+              </text>
+            ) : null}
           </g>
         )
       })}

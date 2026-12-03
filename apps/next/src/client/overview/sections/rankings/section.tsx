@@ -12,6 +12,7 @@ import { SegmentedControl } from '../../../ui/segmented-control'
 import { ArcSlope } from '../../charts/arc-slope'
 import { markerPath, slotCue, useComparisonSlots } from '../../charts/comparison-slots'
 import { airlineColor } from '../../../../lib/airline'
+import { noBreak } from '../../../../lib/format'
 import type { BumpRow } from '@kuuki/shared/overview/rankings'
 import { airlineComparison } from './comparison'
 import { KuukiChart } from '../../charts/kuuki-chart'
@@ -21,21 +22,34 @@ import { AirlineRing, airlineSegments } from './airline-ring'
 import { RankingBars } from './ranking-bars'
 import { ChapterCard } from '../../layout/chapter-card'
 import { useReading } from '../../layout/use-reading'
+import { S, t } from '../../copy'
 import { referenceLabels } from '../../labels'
 import { useOverview } from '../../store/overview-context'
 import type { Span } from '../registry'
-import { copy, flights, percent, filterLabel, moreAirlinesLabel, number, visits } from './display'
+import {
+  copy,
+  flights,
+  percent,
+  filterLabel,
+  moreAirlinesLabel,
+  number,
+  shareBase,
+  visits,
+} from './display'
 import { AirportFigure, GateSignFigure } from './figure'
 import { TravelPatterns } from './travel-patterns'
 import './rankings.css'
 
-type Category = 'airlines' | 'airports' | 'routes'
+type Category = 'airlines' | 'airports'
 const BASELINE_DASH = '1 6'
-
-const signCode = (key: string) => key.replace('-', '–')
+const BUMP_TOP = 10,
+  BUMP_ROW = 40,
+  BUMP_HIT = 22,
+  BUMP_AXIS_Y = BUMP_TOP + 4 * BUMP_ROW + 45,
+  BUMP_HEIGHT = BUMP_AXIS_Y + 7
 
 export function Section({ span }: { span: Span }) {
-  const { scope, all, payload, filter, locale, actions, isCurrent, ownerKey, airportReturn } =
+  const { scope, all, payload, filter, locale, actions, isCurrent, ownerKey, airportReturn, bus } =
     useOverview()
   const { active } = useChapter()
   const [category, setCategory] = useState<Category>('airlines')
@@ -78,13 +92,13 @@ export function Section({ span }: { span: Span }) {
         airport: category === 'airports' ? r.reading : null,
       })
   }, [active, ownerKey, category, r.reading])
+  useEffect(() => {
+    bus.setRankingsView(category)
+  }, [bus, category])
+  useEffect(() => () => bus.setRankingsView('airlines'), [bus])
   const labels = referenceLabels(locale, payload?.refs)
   const name = (kind: Category, key: string) =>
-    kind === 'airlines'
-      ? labels.airline(key)
-      : kind === 'airports'
-        ? labels.airport(key)
-        : key.replace('-', ' ↔ ')
+    kind === 'airlines' ? labels.airline(key) : labels.airport(key)
   const addFilter = (kind: Category, key: string) => {
     if (isCurrent()) actions.add(kind, key)
   }
@@ -119,7 +133,7 @@ export function Section({ span }: { span: Span }) {
                 if (isCurrent()) actions.clear()
               }}
             >
-              {copy(locale, 'Clear filter', 'Сбросить фильтр')}
+              {t(S.clearFilters, locale)}
             </Button>
           ),
         }}
@@ -144,7 +158,7 @@ export function Section({ span }: { span: Span }) {
     years.length === 1
       ? (30 + width - 20) / 2
       : 30 + ((years.indexOf(String(year)) + 0.2) * (width - 50)) / (years.length - 1 + 0.4)
-  const yOf = (rank: number) => 20 + ((rank - 0.5) / 5) * 200
+  const yOf = (rank: number) => BUMP_TOP + (rank - 1) * BUMP_ROW
   const tracer = (width: number) =>
     line<BumpRow>()
       .x((row) => xOf(row.year, width))
@@ -174,20 +188,31 @@ export function Section({ span }: { span: Span }) {
   const share = reading && ranked ? percent(reading.count / ranked) : ''
   const counted = (count: number) =>
     category === 'airports' ? visits(locale, count) : flights(locale, count)
-  const unit = (count: number) => counted(count).replace(/^[\d\s.,  ]+/u, '')
   const ordinal = (n: number) =>
     locale === 'ru'
-      ? `${n}-${{ airlines: 'я', airports: 'й', routes: 'й' }[category]}`
+      ? `${n}-${{ airlines: 'я', airports: 'й' }[category]}`
       : (['1st', '2nd', '3rd', '4th', '5th'][n - 1] ?? `${n}th`)
   const nounOne = {
     airlines: copy(locale, 'airline', 'авиакомпания'),
     airports: copy(locale, 'airport', 'аэропорт'),
-    routes: copy(locale, 'route', 'маршрут'),
   }[category]
   const ofWhat =
-    category === 'airports'
-      ? copy(locale, 'of airport visits', 'посещений аэропортов')
-      : copy(locale, 'of your flights', 'ваших перелётов')
+    category === 'airlines'
+      ? shareBase(locale, scoped)
+      : scoped
+        ? copy(locale, 'of visits in this selection', 'посещений в выборке')
+        : copy(locale, 'of all visits', 'всех посещений')
+  const sole =
+    scope.rankings[category].length === 1 &&
+    (category !== 'airlines' || scope.rankings.unknownAirlines === 0)
+  const only = {
+    airlines: scoped
+      ? copy(locale, 'the only airline in this selection', 'единственная авиакомпания в выборке')
+      : copy(locale, 'your only airline', 'единственная авиакомпания'),
+    airports: scoped
+      ? copy(locale, 'the only airport in this selection', 'единственный аэропорт в выборке')
+      : copy(locale, 'your only airport', 'единственный аэропорт'),
+  }[category]
   const fact = tied
     ? copy(
         locale,
@@ -196,18 +221,15 @@ export function Section({ span }: { span: Span }) {
       )
     : category === 'airports' && scope.home?.iata === reading?.key
       ? copy(locale, 'your home airport', 'ваш домашний аэропорт')
-      : `${share} ${ofWhat}`
+      : sole
+        ? only
+        : `${share} ${ofWhat}`
   const caption = !reading
     ? ''
     : r.isHeadline
-      ? `${readingName} · ${fact}`
-      : `${ordinal(rank)} ${nounOne} · ${readingName} · ${share} ${ofWhat}`
-  const code = !reading ? '' : category === 'routes' ? signCode(reading.key) : reading.key
-  const shortName = !reading
-    ? ''
-    : category === 'airlines' || category === 'airports'
-      ? reading.key
-      : readingName
+      ? `${counted(reading.count)} · ${fact}`
+      : `${ordinal(rank)} ${nounOne} · ${counted(reading.count)} · ${share} ${ofWhat}`
+  const code = reading?.key ?? ''
 
   const segments = airlineSegments(scope.rankings.airlines, scope.rankings.unknownAirlines)
   const ringPlan = planDotRing(segments.counts, span)
@@ -215,8 +237,8 @@ export function Section({ span }: { span: Span }) {
     ringPlan.k > 1
       ? copy(
           locale,
-          `1 dot = ${flights(locale, ringPlan.k)}`,
-          `1 точка = ${flights(locale, ringPlan.k)}`,
+          `${noBreak('1 dot')} = ${flights(locale, ringPlan.k)}`,
+          `${noBreak('1 точка')} = ${flights(locale, ringPlan.k)}`,
         )
       : ''
   const chartCaption = {
@@ -224,7 +246,6 @@ export function Section({ span }: { span: Span }) {
       .filter(Boolean)
       .join(' · '),
     airports: copy(locale, 'Top airports', 'Топ аэропортов'),
-    routes: copy(locale, 'Top routes', 'Топ маршрутов'),
   }[category]
   const stagePoints = top.map((row) => ({
     key: row.key,
@@ -251,12 +272,12 @@ export function Section({ span }: { span: Span }) {
 
   const bump = (
     <div className="ov3-rankings" data-span={span}>
-      <LazyChart height={314} label={copy(locale, 'Rank by year', 'Рейтинг по годам')}>
+      <LazyChart height={BUMP_HEIGHT} label={copy(locale, 'Rank by year', 'Рейтинг по годам')}>
         {(inView) => (
           <KuukiChart
             key={category}
             points={points}
-            height={270}
+            height={BUMP_HEIGHT}
             inView={inView}
             ariaLabel={copy(locale, 'Rank by year', 'Рейтинг по годам')}
             onPick={(point) => addFilter(category, point.datum.entity)}
@@ -287,7 +308,12 @@ export function Section({ span }: { span: Span }) {
                       </text>
                     ))}
                     {years.map((year) => (
-                      <text key={year} x={xOf(Number(year), width)} y={245} textAnchor="middle">
+                      <text
+                        key={year}
+                        x={xOf(Number(year), width)}
+                        y={BUMP_AXIS_Y}
+                        textAnchor="middle"
+                      >
                         {year}
                       </text>
                     ))}
@@ -326,10 +352,11 @@ export function Section({ span }: { span: Span }) {
                           .filter((point) => point.datum.entity === entity)
                           .map((point) => (
                             <g key={point.key} {...mark(point)}>
-                              <circle
-                                cx={xOf(point.datum.year, width)}
-                                cy={yOf(point.datum.rank)}
-                                r={22}
+                              <rect
+                                x={xOf(point.datum.year, width) - BUMP_HIT}
+                                y={Math.max(0, yOf(point.datum.rank) - BUMP_HIT)}
+                                width={2 * BUMP_HIT}
+                                height={Math.min(2 * BUMP_HIT, yOf(point.datum.rank) + BUMP_HIT)}
                                 fill="transparent"
                               />
                               <path
@@ -414,7 +441,7 @@ export function Section({ span }: { span: Span }) {
                 strokeLinecap="round"
               />
             </svg>
-            {copy(locale, 'Whole journal', 'Вся история')}
+            {copy(locale, 'Whole journal', 'Весь журнал')}
           </span>
         )}
         {hidden.length > 0 && (
@@ -433,8 +460,7 @@ export function Section({ span }: { span: Span }) {
       <div className="ov3-rankings-bottom" data-single="true">
         {comparison && (
           <div>
-            <h3 className="ov3-chart-caption">{comparisonCaption}</h3>
-            <LazyChart height={304} label={comparisonCaption}>
+            <LazyChart height={260} label={comparisonCaption}>
               {(inView) => (
                 <KuukiChart
                   points={comparisonPoints}
@@ -547,18 +573,19 @@ export function Section({ span }: { span: Span }) {
           : undefined
       }
       hero={{
-        value: reading ? number(locale, reading.count) : '—',
-        unit: reading ? unit(reading.count) : undefined,
+        value: reading ? readingName : '—',
         caption,
+        text: true,
         only:
           r.isHeadline || !reading || applied(category, reading.key)
             ? null
             : {
-                label: copy(locale, `Only ${shortName}`, `Только ${shortName}`),
+                label: copy(locale, `Only ${code}`, `Только ${code}`),
                 onPress: () => addFilter(category, reading.key),
               },
       }}
       rollValue={r.picked}
+      onClear={r.clear}
       chart={{
         layout: 'content',
         caption: chartCaption,
@@ -576,7 +603,6 @@ export function Section({ span }: { span: Span }) {
               [
                 { value: 'airlines', label: copy(locale, 'Airlines', 'Компании') },
                 { value: 'airports', label: copy(locale, 'Airports', 'Аэропорты') },
-                { value: 'routes', label: copy(locale, 'Routes', 'Маршруты') },
               ] as const
             }
           />
@@ -673,7 +699,11 @@ export function Section({ span }: { span: Span }) {
         ),
       }}
       details={{
-        heading: copy(locale, 'Travel patterns', 'Привычки в путешествиях'),
+        heading: copy(
+          locale,
+          'By distance, time of day and year',
+          'По дальности, времени суток и годам',
+        ),
         extra: (
           <TravelPatterns
             patterns={scope.rankings.patterns}

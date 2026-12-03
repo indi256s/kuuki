@@ -3,7 +3,7 @@
   flex-direction: column;
   width: 100%;
 }
-@media (min-width: 700px) {
+@media (min-width: 701px) {
   .import-dock-host {
     width: 320px;
   }

@@ -270,6 +270,114 @@ it('pinned selection dismisses on Escape, outside input, and disappearing data',
   rerender(<Chart points={[points[1]]} />)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
+it('the first Escape closes a keyboard tooltip and claims the key; the next one passes through unclaimed', async () => {
+  const user = userEvent.setup(),
+    claimed: boolean[] = []
+  render(
+    <div
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') claimed.push(event.defaultPrevented)
+      }}
+    >
+      <Chart />
+    </div>,
+  )
+  await user.tab()
+  expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: rows[0].route })).toHaveFocus()
+  await user.keyboard('{Escape}')
+  expect(claimed).toEqual([true, false])
+})
+it('reports a pick of the already picked mark, by click and by Enter, so its owner can toggle it', () => {
+  const pick = vi.fn()
+  render(<Chart onPick={pick} tapPicks selected={(point) => point.key === rows[0].route} />)
+  const current = screen.getByRole('button', { name: rows[0].route })
+  expect(current).toHaveAttribute('aria-current', 'true')
+  select(current, 'mouse')
+  fireEvent.keyDown(current, { key: 'Enter' })
+  expect(pick.mock.calls).toEqual([[points[0]], [points[0]]])
+})
+it('a preview that declines keeps hover and focus silent while the context menu still pins', () => {
+  render(<Chart preview={() => false} actions={() => [{ label: 'Add filter', run: vi.fn() }]} />)
+  const first = screen.getByRole('button', { name: rows[0].route })
+  fireEvent.pointerEnter(first, { pointerType: 'mouse' })
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  fireEvent.pointerLeave(first)
+  fireEvent.focus(first)
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  expect(first).not.toHaveAttribute('data-selected')
+  fireEvent.contextMenu(first)
+  expect(screen.getByRole('dialog', { name: rows[0].route })).toBeInTheDocument()
+})
+it('a preview decides per mark, and moving to a declined mark closes the open tooltip', () => {
+  render(<Chart preview={(mark) => mark.getAttribute('data-kc-key') === rows[1].route} />)
+  const [first, second] = rows.map((row) => screen.getByRole('button', { name: row.route }))
+  fireEvent.focus(second)
+  expect(screen.getByRole('tooltip', { name: rows[1].route })).toBeInTheDocument()
+  fireEvent.focus(first)
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+})
+it('opens the tooltip under a tip anchor inside the mark, and under the mark itself without one', () => {
+  vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+    const left = this.hasAttribute('data-kc-tip') ? 172 : 0
+    return {
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      right: left + 40,
+      bottom: 40,
+      width: 40,
+      height: 40,
+      toJSON() {},
+    }
+  })
+  const { unmount } = render(
+    <KuukiChart points={points} height={240} ariaLabel="Routes" inView>
+      {(mark) =>
+        points.map((point) => (
+          <g {...mark(point)} key={point.key}>
+            <rect width={160} height={40} fill="transparent" />
+            <rect data-kc-tip="" x={172} width={40} height={40} />
+          </g>
+        ))
+      }
+    </KuukiChart>,
+  )
+  fireEvent.focus(screen.getByRole('button', { name: rows[0].route }))
+  expect(screen.getByRole('tooltip').style.left).toBe('172px')
+  expect(screen.getByRole('tooltip').style.top).toBe('48px')
+  unmount()
+  render(<Chart />)
+  fireEvent.focus(screen.getByRole('button', { name: rows[0].route }))
+  expect(screen.getByRole('tooltip').style.left).toBe('16px')
+  expect(screen.getByRole('tooltip').style.top).toBe('48px')
+})
+it('a preview follows its mark when the page scrolls and closes once the mark leaves the viewport', () => {
+  let shift = 0
+  vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(() => ({
+    x: 0,
+    y: shift,
+    left: 0,
+    top: shift,
+    right: 40,
+    bottom: shift + 40,
+    width: 40,
+    height: 40,
+    toJSON() {},
+  }))
+  render(<Chart />)
+  fireEvent.focus(screen.getByRole('button', { name: rows[0].route }))
+  expect(screen.getByRole('tooltip').style.top).toBe('48px')
+  shift = 100
+  fireEvent.scroll(window)
+  expect(screen.getByRole('tooltip').style.top).toBe('148px')
+  shift = -500
+  fireEvent.scroll(window)
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+})
 it('keeps touch actions and dismissal inside the real Sheet focus scope', async () => {
   const user = userEvent.setup(),
     run = vi.fn(),
@@ -463,6 +571,36 @@ it('brush updates a UTC draft and commits once at pointer or keyboard completion
       />,
     ),
   ).not.toMatch(/NaN|Infinity/)
+})
+it("brush handles speak the caller's date format and fall back to the ISO day", () => {
+  const start = Date.UTC(2020, 1, 29),
+    end = start + 86_400_000,
+    date = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' })
+  const brush = (formatValue?: (epoch: number) => string) => (
+    <ArcBrush
+      bounds={[start, end]}
+      value={[start, end]}
+      fromLabel="From"
+      toLabel="To"
+      formatValue={formatValue}
+      onChange={() => {}}
+      onCommit={() => {}}
+    />
+  )
+  const { rerender } = render(brush((epoch) => date.format(epoch)))
+  expect(screen.getByRole('slider', { name: 'From' })).toHaveAttribute(
+    'aria-valuetext',
+    'Feb 29, 2020',
+  )
+  expect(screen.getByRole('slider', { name: 'To' })).toHaveAttribute(
+    'aria-valuetext',
+    'Mar 1, 2020',
+  )
+  rerender(brush())
+  expect(screen.getByRole('slider', { name: 'From' })).toHaveAttribute(
+    'aria-valuetext',
+    '2020-02-29',
+  )
 })
 it('keeps caption, headers and chart data accessible without a table toggle', () => {
   render(<TableView table={table} />)

@@ -1149,6 +1149,16 @@
     "logoUrl": "/airlines/FV.png"
   },
   {
+    "iata": "FZ",
+    "icao": "FDB",
+    "name": "flydubai",
+    "country": "United Arab Emirates",
+    "primaryColor": null,
+    "alliance": null,
+    "callsign": "SKYDUBAI",
+    "logoUrl": null
+  },
+  {
     "iata": "G3",
     "icao": "GLO",
     "name": "GOL Linhas Aéreas",

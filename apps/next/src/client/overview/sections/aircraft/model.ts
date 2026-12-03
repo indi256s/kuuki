@@ -1,5 +1,7 @@
 import type { MakerKey } from '@kuuki/data/aircraft-makers'
 import type { Makers } from '@kuuki/shared/overview/makers'
+import { formatCount, formatNumber, noBreak, type Locale } from '../../../../lib/format'
+import { forms, t } from '../../copy'
 import type { Shed } from '../../iso/hangars'
 
 export type MakerRow = {
@@ -23,6 +25,25 @@ export function makerRows(data: Makers) {
     ...live.filter((row) => row.key === 'unknown'),
   ].map((row) => ({ ...row, share: total ? row.flights / total : 0 }))
   return { rows, total }
+}
+
+export function makerBase(
+  locale: Locale,
+  rows: readonly MakerRow[],
+  total: number,
+  scoped: boolean,
+): string | null {
+  const unknown = rows.find((row) => row.key === 'unknown')?.flights ?? 0
+  if (!(unknown > 0)) return null
+  const all = noBreak(formatCount(locale, total, forms.flightsOf)),
+    n = formatNumber(locale, unknown)
+  return t(
+    {
+      en: `Share of all ${all}${scoped ? ' in this selection' : ''}, ${noBreak(`${n} with`)} an unknown maker`,
+      ru: `Доля от всех ${all}${scoped ? ' в выборке' : ''}, из них ${noBreak(`${n} с неизвестным`)} производителем`,
+    },
+    locale,
+  )
 }
 
 export type ShedPlan = {

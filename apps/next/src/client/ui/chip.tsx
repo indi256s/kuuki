@@ -10,12 +10,20 @@ export type ChipProps = {
   onOpen: () => void
   onRemove: () => void
   removeLabel: string
+  popup?: 'dialog'
+  expanded?: boolean
 }
 
-export function Chip({ label, swatch, onOpen, onRemove, removeLabel }: ChipProps) {
+export function Chip({ label, swatch, onOpen, onRemove, removeLabel, popup, expanded }: ChipProps) {
   return (
     <span className="ui-chip">
-      <button type="button" className="ui-chip-body" onClick={onOpen}>
+      <button
+        type="button"
+        className="ui-chip-body"
+        onClick={onOpen}
+        aria-haspopup={popup}
+        aria-expanded={popup ? !!expanded : undefined}
+      >
         {swatch ? (
           <span className="ui-chip-swatch" aria-hidden="true">
             {swatch}

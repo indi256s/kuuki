@@ -1,6 +1,7 @@
 'use client'
 
 import { X } from '@keyline-icons/react'
+import { routeArrow } from '@kuuki/shared/overview/filter'
 import { formatCount, formatNumber, type Locale } from '../../../lib/format'
 import { Button } from '../../ui/button'
 import { PopoverAnchor, PopoverContent, PopoverRoot } from '../../ui/popover'
@@ -24,7 +25,7 @@ export function RouteCard({
   onScope: () => void
   onClose: () => void
 }) {
-  const label = route.key.replace('-', '–')
+  const label = routeArrow(route.key)
   return (
     <PopoverRoot open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor asChild>

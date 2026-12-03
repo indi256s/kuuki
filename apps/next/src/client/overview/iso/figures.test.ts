@@ -52,6 +52,28 @@ describe('hangars', () => {
     expect(parts(a.nodes)).toEqual(parts(b.nodes))
     expect(a.viewBox).toBe(b.viewBox)
   })
+
+  it('paints a door in the accent only on the lit shed, and never as glass', () => {
+    const fig = hangars(1, {
+      sheds: [
+        { key: 'airbus', name: 'AIRBUS', share: 0.6 },
+        { key: 'boeing', name: 'BOEING', share: 0.4 },
+      ],
+      lit: 'airbus',
+      shareLabel: (share) => `${share * 100}%`,
+    })
+    const fills = (part: string) => {
+      const group = fig.nodes.find((node) => node.kind === 'group' && node.part === part)
+      if (group?.kind !== 'group') throw new Error(`Missing ${part}`)
+      return group.children.flatMap((node) => (node.kind === 'polygon' ? [node.fill] : []))
+    }
+    for (const key of ['airbus', 'boeing']) {
+      expect(fills(`shed-${key}-unlit`)[0]).toBe('side')
+      expect(fills(`shed-${key}-unlit`)).not.toContain('glass')
+      expect(fills(`shed-${key}-unlit`)).not.toContain('accent')
+      expect(fills(`shed-${key}-lit`)).toContain('accent')
+    }
+  })
 })
 
 describe('puzzle', () => {

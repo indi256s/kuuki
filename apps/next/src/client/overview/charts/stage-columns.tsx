@@ -11,7 +11,7 @@ export type StageTick = { index: number; text: string }
 export type StageColumnsProps<T> = StageProps<T> & {
   barWidth?: number
   pitch?: number
-  ticks: readonly StageTick[]
+  ticks: readonly StageTick[] | ((pitch: number) => readonly StageTick[])
   bands?: readonly StageBand[]
   tallest?: boolean
   mono?: boolean
@@ -27,7 +27,11 @@ const PLOT = { sheet: 152, full: 182 },
   RADIUS = 2,
   BAND_CHAR = 7.5,
   BAND_PAD = 16,
-  BAND_FLOOR = 36
+  BAND_FLOOR = 36,
+  MIN_BAR = 4
+
+const columnsWidth = (natural: number, bar: number, available: number) =>
+  Math.max(available, natural * Math.min(1, MIN_BAR / bar))
 
 function column(x: number, base: number, width: number, full: number, height: number) {
   const r = Math.min(RADIUS, height / 2, width / 2),
@@ -58,10 +62,11 @@ export function StageColumns<T>(props: StageColumnsProps<T>) {
       onPick={props.onPick}
       actions={props.actions}
       tip={props.tip}
+      preview={props.preview}
       selected={(point) => point.key === props.selectedKey}
       applied={props.appliedKeys ? (point) => props.appliedKeys!.includes(point.key) : undefined}
       tapPicks
-      fit={(available) => Math.max(natural, available)}
+      fit={(available) => columnsWidth(natural, baseBar, available)}
     >
       {(mark, size) => {
         const k = natural > 0 ? size.width / natural : 1
@@ -230,7 +235,7 @@ function Stage<T>(
         {points.map((point) =>
           applied(point) && !labelled.has(point) ? label(point, 'stage-applied', 4, '✓') : null,
         )}
-        {ticks.map((tick) =>
+        {(typeof ticks === 'function' ? ticks(pitch) : ticks).map((tick) =>
           points[tick.index] ? (
             <text
               key={tick.index}

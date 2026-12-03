@@ -3,10 +3,12 @@
 import { useState } from 'react'
 import { SECTION_GATES } from '@kuuki/shared/overview/goals'
 import { isEmptyFilter } from '@kuuki/shared/overview/filter'
+import { noBreak } from '../../../../lib/format'
 import { Button } from '../../../ui/button'
 import { SegmentedControl } from '../../../ui/segmented-control'
-import { StageRows } from '../../charts/stage-rows'
+import { StageRows, cutName } from '../../charts/stage-rows'
 import { LazyChart } from '../../charts/lazy-chart'
+import { S, t } from '../../copy'
 import { ChapterCard } from '../../layout/chapter-card'
 import { reducedMotion } from '../../layout/drag-motion'
 import { useReading } from '../../layout/use-reading'
@@ -27,6 +29,8 @@ import './continents.css'
 
 type View = 'flights' | 'firsts'
 type Datum = { id: ContinentId; name: string; flights: number; firstYear: number | null }
+
+const AXIS = 20
 
 const NONE: Record<ContinentId, boolean> = {
   europe: false,
@@ -105,14 +109,28 @@ export function Section({ span }: { span: Span }) {
   }
 
   const firsts = view === 'firsts'
-  const held = (row: Datum) =>
+  const held = (row: Pick<Datum, 'flights' | 'firstYear'>) =>
     row.flights > 0 && row.firstYear !== null ? Math.max(1, year - row.firstYear + 1) : 0
+  const firstYears = rows.filter((row) => held(row) > 0).map((row) => row.firstYear!)
+  const from = firstYears.length ? Math.min(...firstYears) : null
+  const domain = from === null ? 0 : Math.max(1, year - from + 1)
+  const timeline = firsts && from !== null
   const chartCaption = firsts
     ? copy(locale, 'First reached', 'Впервые на континенте')
     : copy(locale, 'Flights to or from', 'Перелёты туда или оттуда')
   const visible = order.filter((row) => row.flights > 0 || row.id === r.reading)
   const unflown = order.filter((row) => row.flights === 0).length
   const omitted = order.length - visible.length
+  const rowHeight =
+    timeline || span === 'sheet'
+      ? Math.min(
+          36,
+          Math.floor(
+            ((span === 'full' ? 206 : 176) - AXIS - (omitted > 0 ? 24 : 0)) /
+              Math.max(1, visible.length),
+          ),
+        )
+      : undefined
   const scoped = !!scope && !isEmptyFilter(scope.filter)
   const points = visible.map((row) => {
     const datum: Datum = { ...row, name: name(row.id) }
@@ -146,7 +164,7 @@ export function Section({ span }: { span: Span }) {
     !located
       ? ` · ${copy(locale, 'coordinates unavailable', 'координаты неизвестны')}`
       : record
-        ? ` · ${copy(locale, 'last', 'последний')} ${record.origin} → ${record.destination}`
+        ? ` · ${copy(locale, 'last', 'последний')} ${noBreak(`${record.origin} → ${record.destination}`)}`
         : count > 0
           ? ` · ${copy(locale, 'route unavailable', 'маршрут неизвестен')}`
           : ''
@@ -170,6 +188,7 @@ export function Section({ span }: { span: Span }) {
       }}
       hero={{ value, unit, caption, only: null }}
       rollValue={r.picked}
+      onClear={r.clear}
       chart={{
         table: {
           caption: chartCaption,
@@ -199,11 +218,33 @@ export function Section({ span }: { span: Span }) {
         ),
         plot: (
           <>
-            <LazyChart height={visible.length * 24} label={chartCaption}>
+            <LazyChart
+              height={
+                rowHeight ? visible.length * rowHeight + (timeline ? AXIS : 0) : visible.length * 24
+              }
+              label={chartCaption}
+            >
               {(inView) => (
                 <StageRows
                   span={span}
                   points={points}
+                  rowHeight={rowHeight}
+                  start={
+                    timeline
+                      ? (point) => (held(point.datum) > 0 ? point.datum.firstYear! - from : 0)
+                      : undefined
+                  }
+                  domain={timeline ? domain : undefined}
+                  axis={
+                    timeline
+                      ? from >= year
+                        ? [{ at: domain, text: String(year) }]
+                        : [
+                            { at: 0, text: String(from) },
+                            { at: domain, text: String(year) },
+                          ]
+                      : undefined
+                  }
                   value={(point) => (firsts ? held(point.datum) : point.datum.flights)}
                   format={(point) =>
                     firsts
@@ -217,8 +258,18 @@ export function Section({ span }: { span: Span }) {
                   selectedKey={reading?.id ?? null}
                   inView={inView}
                   ariaLabel={chartCaption}
+                  ariaDescription={
+                    timeline
+                      ? copy(
+                          locale,
+                          `Each bar runs from the first year on that continent to ${year}.`,
+                          `Каждая полоса идёт от года первого перелёта на континент до ${year} года.`,
+                        )
+                      : undefined
+                  }
                   onPick={(point) => r.pick(point.key as ContinentId)}
                   tip={(selected) => <span>{selected[0].label}</span>}
+                  preview={firsts ? undefined : cutName}
                 />
               )}
             </LazyChart>
@@ -235,7 +286,11 @@ export function Section({ span }: { span: Span }) {
         ),
       }}
       details={{
-        heading: copy(locale, 'Lines you crossed', 'Пересечённые линии'),
+        heading: copy(
+          locale,
+          'Time zones, equator, Arctic Circle',
+          'Пояса, экватор, полярный круг',
+        ),
         columns: lines
           ? [
               {
@@ -246,8 +301,8 @@ export function Section({ span }: { span: Span }) {
                 value: copy(locale, `${hit} of 24`, `${hit} из 24`),
                 label: copy(
                   locale,
-                  'Hourly UTC offsets at your airports',
-                  'Часовых смещений UTC в ваших аэропортах',
+                  'Time zones at your airports',
+                  'Часовых поясов в ваших аэропортах',
                 ),
               },
               {
@@ -304,7 +359,7 @@ export function Section({ span }: { span: Span }) {
               if (isCurrent()) actions.clear()
             }}
           >
-            {copy(locale, 'Clear filter', 'Сбросить фильтр')}
+            {t(S.clearFilters, locale)}
           </Button>
         ),
       }}

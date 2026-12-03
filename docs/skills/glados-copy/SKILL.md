@@ -24,7 +24,7 @@ The Overview narrator is a product pillar: an unnamed, impersonal observer. It h
 - **Numbers only from params.** Every line in a trigger uses the same placeholder set as the trigger's params. Lines contain no numeric literals.
 - **Agrees with the card.** The line says something the card implies but does not print: an implication, a comparison, a habit. It never contradicts a figure and never just repeats the leader tile.
 - **One per card.** The narrator is the only witty line in a card; tile captions, figure captions, chart labels and footnotes stay factual.
-- **Beside actions.** `firstRun` sits next to Import and Add; `zero` sits next to "Remove last filter" and "Clear all". The buttons give the instruction, so the line can just observe.
+- **Beside actions.** `firstRun` sits next to Import and Add; `zero` sits next to "Remove last filter" and "Clear filters". The buttons give the instruction, so the line can just observe.
 - **Length.** One sentence, two at most, within 60ch, and the RU line must fit at 390px.
 - **Target.** Any subject in the data is fair game: airlines, makers, the home airport, red-eyes, frequency, habits. Aim at the itinerary, meaning the numbers, the machines, the timetable and the habit. Leave the reasons for a trip to the user: a flight to a funeral is in the data too.
 

@@ -35,6 +35,7 @@ export type KuukiChartProps<T> = {
   selected?: (point: ChartPoint<T>) => boolean
   tapPicks?: boolean
   tip?: (points: readonly ChartPoint<T>[]) => ReactNode
+  preview?: (mark: SVGGElement) => boolean
   actions?: (point: ChartPoint<T>) => readonly TipAction[]
   table?: ChartTable
   fit?: (available: number) => number
@@ -45,6 +46,12 @@ export type KuukiChartProps<T> = {
 }
 
 type Selection = { key: string; pinned: boolean; left: number; top: number }
+
+const place = (element: SVGGElement) => {
+  const box = element.getBoundingClientRect()
+  const anchor = element.querySelector('[data-kc-tip]')?.getBoundingClientRect() ?? box
+  return { left: Math.max(16, anchor.left), top: box.bottom + 8 }
+}
 
 export function KuukiChart<T>({
   points,
@@ -58,6 +65,7 @@ export function KuukiChart<T>({
   selected,
   tapPicks,
   tip,
+  preview,
   actions,
   table,
   fit,
@@ -163,10 +171,31 @@ export function KuukiChart<T>({
     if (left !== selection.left || top !== selection.top) setSelection({ ...selection, left, top })
   }, [selection, point])
   const show = (key: string, element: SVGGElement, pinned: boolean) => {
-    const box = element.getBoundingClientRect()
+    if (!pinned && preview && !preview(element)) {
+      if (selection && !selection.pinned) dismiss()
+      return
+    }
     setPortalOwner(element.closest('[role="dialog"]') ?? document.body)
-    setSelection({ key, pinned, left: Math.max(16, box.left), top: box.bottom + 8 })
+    setSelection({ key, pinned, ...place(element) })
   }
+  useEffect(() => {
+    if (!selectedKey) return
+    const follow = () => {
+      const element = marks.current.get(selectedKey)
+      if (!element) return
+      const box = element.getBoundingClientRect()
+      const gone = box.bottom < 0 || box.top > window.innerHeight
+      setSelection((current) =>
+        current?.key !== selectedKey
+          ? current
+          : gone && !current.pinned
+            ? null
+            : { ...current, ...place(element) },
+      )
+    }
+    window.addEventListener('scroll', follow, { capture: true, passive: true })
+    return () => window.removeEventListener('scroll', follow, { capture: true })
+  }, [selectedKey])
   const focus = (index: number) => {
     const target = stops[Math.max(0, Math.min(stops.length - 1, index))]
     if (target) {
@@ -305,7 +334,10 @@ export function KuukiChart<T>({
             dismiss()
             const target = points.find((item) => item.key === activeKey)
             if (target) onPick?.(target)
-          } else if (event.key === 'Escape') dismiss()
+          } else if (event.key === 'Escape') {
+            if (selection) event.preventDefault()
+            dismiss()
+          }
         }}
       >
         {ariaDescription ? <desc id={`${id}-description`}>{ariaDescription}</desc> : null}
@@ -315,8 +347,8 @@ export function KuukiChart<T>({
         {t(
           onPick && (selected || tapPicks)
             ? {
-                en: 'Arrow keys move between points. Enter selects the focused point.',
-                ru: 'Стрелки переключают точки. Enter выбирает точку в фокусе.',
+                en: 'Arrow keys move between points. Enter selects the focused point; Enter again returns to the summary.',
+                ru: 'Стрелки переключают точки. Enter выбирает точку в фокусе; повторный Enter возвращает к сводке.',
               }
             : onPick
               ? {

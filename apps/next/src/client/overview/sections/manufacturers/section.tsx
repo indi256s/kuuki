@@ -2,7 +2,7 @@
 
 import { Check } from '@keyline-icons/react'
 import { MAKER_NAMES, type MakerKey } from '@kuuki/data/aircraft-makers'
-import { formatDuration } from '../../../../lib/format'
+import { formatDuration, noBreak } from '../../../../lib/format'
 import { MakerSwatch } from '../../../ui/category-mark'
 import { useOverview } from '../../store/overview-context'
 import { makerRows } from '../aircraft/model'
@@ -42,7 +42,7 @@ export function ManufacturersDetails() {
                   <Check className="ov3-maker-check" size={14} strokeWidth={2} aria-hidden="true" />
                 ) : null}{' '}
                 <strong>{flights(locale, row.flights)}</strong> ·{' '}
-                {number(locale, Math.round(row.km))} {copy(locale, 'km', 'км')} ·{' '}
+                {noBreak(`${number(locale, Math.round(row.km))} ${copy(locale, 'km', 'км')} ·`)}{' '}
                 {formatDuration(locale, row.minutes)}
               </button>
             </div>

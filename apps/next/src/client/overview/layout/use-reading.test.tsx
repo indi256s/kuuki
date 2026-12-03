@@ -84,3 +84,36 @@ it('restores an initial reading only in the active chapter and keeps normal filt
   rerender()
   expect(result.current.reading).toBe('a')
 })
+
+it('returns to the headline, as a pick, when the picked key is picked again', () => {
+  const { result } = renderHook(() => useReading(['a', 'b', 'c'], 'a'), harness(true))
+  act(() => result.current.pick('b'))
+  expect(result.current).toMatchObject({ reading: 'b', isHeadline: false, picked: true })
+  act(() => result.current.pick('b'))
+  expect(result.current).toMatchObject({ reading: 'a', isHeadline: true, picked: true })
+})
+
+it('stays on the headline when the headline is picked twice', () => {
+  const { result } = renderHook(() => useReading(['a', 'b', 'c'], 'a'), harness(true))
+  act(() => result.current.pick('a'))
+  act(() => result.current.pick('a'))
+  expect(result.current).toMatchObject({ reading: 'a', isHeadline: true, picked: true })
+})
+
+it('offers a clear only away from the headline, and clears a picked reading back to it as a pick', () => {
+  const { result } = renderHook(() => useReading(['a', 'b', 'c'], 'a'), harness(true))
+  expect(result.current.clear).toBeUndefined()
+  act(() => result.current.pick('c'))
+  act(() => result.current.clear?.())
+  expect(result.current).toMatchObject({ reading: 'a', isHeadline: true, picked: true })
+  expect(result.current.clear).toBeUndefined()
+  act(() => result.current.next())
+  expect(result.current.clear).toBeTypeOf('function')
+})
+
+it('toggles back to a headline that is not one of the keys', () => {
+  const { result } = renderHook(() => useReading(['a', 'b'], 'summary'), harness(true))
+  act(() => result.current.pick('b'))
+  act(() => result.current.pick('b'))
+  expect(result.current).toMatchObject({ reading: 'summary', isHeadline: true, picked: true })
+})

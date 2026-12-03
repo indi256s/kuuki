@@ -51,13 +51,24 @@ export function useReading<K extends string>(
     reading: current.reading,
     isHeadline: current.reading === headline,
     picked: current.picked,
-    pick: (key: K) => setState((old) => ({ ...old, reading: key, picked: true })),
+    pick: (key: K) =>
+      setState((old) => ({
+        ...old,
+        reading: key === old.reading && key !== headline ? headline : key,
+        picked: true,
+      })),
     next: () =>
       setState((old) => {
         const at = old.reading === null ? -1 : keys.indexOf(old.reading)
         const key = keys[(at + 1) % keys.length]
         return key === undefined ? old : { ...old, reading: key, picked: true }
       }),
-    reset: () => setState({ ...fresh(), restored: current.restored }),
+    clear:
+      current.reading === headline
+        ? undefined
+        : () =>
+            setState((old) =>
+              old.reading === headline ? old : { ...old, reading: headline, picked: true },
+            ),
   }
 }

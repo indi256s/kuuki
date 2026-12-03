@@ -8,12 +8,12 @@ import type { Routes } from '@kuuki/shared/overview/routes'
 import { Button } from '../../../ui/button'
 import { KuukiChart, type ChartPoint } from '../../charts/kuuki-chart'
 import { LazyChart } from '../../charts/lazy-chart'
-import { StageRows } from '../../charts/stage-rows'
-import { forms } from '../../copy'
+import { StageRows, cutName } from '../../charts/stage-rows'
+import { S, forms, t } from '../../copy'
 import { ChapterCard } from '../../layout/chapter-card'
 import { useReading } from '../../layout/use-reading'
 import { useOverview } from '../../store/overview-context'
-import { formatCount, type Locale } from '../../../../lib/format'
+import { formatCount, noBreak, type Locale } from '../../../../lib/format'
 import { copy, filterLabel, flights, number, percent } from '../rankings/display'
 import type { Span } from '../registry'
 import { BAR_MARGIN, barsWidth } from '../crossings/bars'
@@ -23,8 +23,24 @@ import './routes.css'
 type YearRow = { key: string; year: number; flights: number; newRoutes: number }
 
 const HEIGHT = 220,
-  BAND_MIN = 52,
-  BAND_MAX = 72
+  BAND_YEAR = 36,
+  BAND_MAX = 72,
+  BAR = 0.34,
+  BAR_GAP = 0.02,
+  DIGIT = 7.28,
+  LABEL_GAP = 3
+
+const bandFloor = (rows: readonly YearRow[], locale: Locale) => {
+  const widest = Math.max(
+    0,
+    ...rows.flatMap((row) =>
+      row.flights > 0
+        ? [number(locale, row.flights).length, number(locale, row.newRoutes).length]
+        : [],
+    ),
+  )
+  return Math.max(BAND_YEAR, Math.ceil((widest * DIGIT + LABEL_GAP) / (BAR + BAR_GAP)))
+}
 
 function headline(
   locale: Locale,
@@ -54,24 +70,26 @@ function headline(
 function YearBars({
   rows,
   width,
+  locale,
   mark,
 }: {
   rows: readonly YearRow[]
   width: number
+  locale: Locale
   mark: (row: YearRow) => SVGProps<SVGGElement>
 }) {
   const plot = HEIGHT - BAR_MARGIN.top - BAR_MARGIN.bottom,
     max = Math.max(1, ...rows.map((row) => row.flights)),
     base = HEIGHT - BAR_MARGIN.bottom,
     column = width / Math.max(1, rows.length),
-    bar = column * 0.34
+    bar = column * BAR
   return (
     <g>
       {rows.map((row, i) => {
         const left = i * column + column * 0.15,
           series = [
             { value: row.flights, fill: 'var(--mark-1)', x: left },
-            { value: row.newRoutes, fill: 'var(--mark-2)', x: left + bar + column * 0.02 },
+            { value: row.newRoutes, fill: 'var(--mark-2)', x: left + bar + column * BAR_GAP },
           ]
         const body = (
           <>
@@ -81,7 +99,7 @@ function YearBars({
               return (
                 <g key={fill}>
                   {value > 0 && (
-                    <rect x={x} y={base - h} width={bar} height={h} rx={3} fill={fill} />
+                    <rect x={x} y={base - h} width={bar} height={h} rx={2} fill={fill} />
                   )}
                   <text
                     x={x + bar / 2}
@@ -91,7 +109,7 @@ function YearBars({
                     fill="var(--text)"
                     aria-hidden="true"
                   >
-                    {row.flights === 0 ? '' : value}
+                    {row.flights === 0 ? '' : number(locale, value)}
                   </text>
                 </g>
               )
@@ -143,6 +161,7 @@ function YearChart({ data }: { data: Routes }) {
     if (isCurrent()) actions.setPeriod({ years: [year] })
   }
   const pointOf = new Map(points.map((point) => [point.datum.key, point]))
+  const floor = bandFloor(data.byYear, locale)
   const caption = copy(
     locale,
     'Flights and new routes per year',
@@ -160,12 +179,14 @@ function YearChart({ data }: { data: Routes }) {
           {copy(locale, 'New routes', 'Новые маршруты')}
         </span>
       </p>
-      <LazyChart height={HEIGHT + 64} label={caption}>
+      <LazyChart height={HEIGHT} label={caption}>
         {(inView) => (
           <KuukiChart
             points={points}
             height={HEIGHT}
-            fit={(available) => barsWidth(data.byYear.length, available, BAND_MIN, BAND_MAX)}
+            fit={(available) =>
+              barsWidth(data.byYear.length, available, floor, Math.max(BAND_MAX, floor))
+            }
             inView={inView}
             ariaLabel={caption}
             onPick={(point) => pick(point.datum.year)}
@@ -189,6 +210,7 @@ function YearChart({ data }: { data: Routes }) {
               <YearBars
                 rows={data.byYear}
                 width={width}
+                locale={locale}
                 mark={(row) => {
                   const point = pointOf.get(row.key)
                   return point ? mark(point) : {}
@@ -235,7 +257,9 @@ export function Section({ span }: { span: Span }) {
             {data.top ? (
               <>
                 {' · '}
-                <Code>{routeArrow(data.top.key)}</Code> ×{number(locale, data.top.count)}
+                <Code>{routeArrow(data.top.key)}</Code>
+                {noBreak(' ×')}
+                {number(locale, data.top.count)}
               </>
             ) : null}
           </>
@@ -308,6 +332,7 @@ export function Section({ span }: { span: Span }) {
             : null,
       }}
       rollValue={r.picked}
+      onClear={r.clear}
       chart={{
         table: {
           caption,
@@ -328,6 +353,7 @@ export function Section({ span }: { span: Span }) {
                 points={points}
                 span={span}
                 value={(point) => point.datum.count}
+                format={(point) => number(locale, point.datum.count)}
                 selectedKey={reading}
                 appliedKeys={filter.routes}
                 mono
@@ -339,6 +365,7 @@ export function Section({ span }: { span: Span }) {
                   { label: filterLabel(locale), run: () => add(point.datum.key) },
                 ]}
                 tip={(items) => <span>{items[0].label}</span>}
+                preview={cutName}
               />
             )}
           </LazyChart>
@@ -347,14 +374,18 @@ export function Section({ span }: { span: Span }) {
       details={
         data
           ? {
-              heading: copy(locale, 'Route habits', 'Привычки по маршрутам'),
+              heading: copy(
+                locale,
+                'Profile, home share, new routes',
+                'Профиль, доля дома, новые маршруты',
+              ),
               columns,
               coverage: headline(
                 locale,
                 data.profile,
                 data.distinct,
                 data.flights,
-                data.top ? routeArrow(data.top.key) : null,
+                data.top ? noBreak(routeArrow(data.top.key)) : null,
               ),
               more: [
                 {
@@ -389,7 +420,7 @@ export function Section({ span }: { span: Span }) {
               if (isCurrent()) actions.clear()
             }}
           >
-            {copy(locale, 'Clear filter', 'Сбросить фильтр')}
+            {t(S.clearFilters, locale)}
           </Button>
         ),
       }}

@@ -15,3 +15,8 @@ export function globeZoom(
 }
 
 export const GLOBE_ZOOM_RANGE = 5
+
+export function restCenter(offsetMinutes: number): [number, number] {
+  const lon = Number.isFinite(offsetMinutes) ? Math.max(-180, Math.min(180, -offsetMinutes / 4)) : 0
+  return [lon, 20]
+}

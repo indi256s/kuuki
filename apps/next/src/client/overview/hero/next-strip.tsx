@@ -77,12 +77,11 @@ export function NextStrip() {
   }
   const pill = countdown.toLocaleUpperCase(locale)
   const details = `${date}${next.flightNumber ? ` · ${next.flightNumber}` : ''}${next.newCountry ? ` · ${locale === 'ru' ? 'новая страна' : 'a new country'}` : ''}`
+  const route = `${next.origin} → ${next.destination}`
   const content = (
     <>
       <span className="ov3-next-pill">{pill}</span>
-      <span className="ov3-next-route">
-        {next.origin}–{next.destination}
-      </span>
+      <span className="ov3-next-route">{route}</span>
       <span className="ov3-next-details">{details}</span>
     </>
   )
@@ -94,7 +93,7 @@ export function NextStrip() {
           variant="ghost"
           static
           className="ov3-next-flight"
-          aria-label={`${locale === 'ru' ? 'Открыть перелёт' : 'Open flight'} · ${pill} · ${next.origin}–${next.destination} · ${details}`}
+          aria-label={`${locale === 'ru' ? 'Открыть перелёт' : 'Open flight'} · ${pill} · ${route} · ${details}`}
           onMouseEnter={preview}
           onMouseLeave={clear}
           onFocus={preview}

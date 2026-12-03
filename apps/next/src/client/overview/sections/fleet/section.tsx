@@ -3,14 +3,16 @@
 import { type CSSProperties } from 'react'
 import { MAKER_NAMES, MAKER_SLOTS } from '@kuuki/data/aircraft-makers'
 import { MakerSwatch } from '../../../ui/category-mark'
-import { Button } from '../../../ui/button'
 import { ArcRidgeline, type ArcRidgeRow } from '../../charts/arc-ridgeline'
 import { KuukiChart, type ChartPoint } from '../../charts/kuuki-chart'
 import { LazyChart } from '../../charts/lazy-chart'
 import { MAKER_PALETTE } from '../../charts/palettes'
+import { noBreak } from '../../../../lib/format'
+import { joinParts } from '../../layout/separators'
 import { useOverview } from '../../store/overview-context'
 import type { Span } from '../registry'
 import { copy, filterLabel, flights, number } from '../rankings/display'
+import { makerName } from '../manufacturers/section'
 import { ridgeProfile } from './helpers'
 import './fleet.css'
 
@@ -30,7 +32,7 @@ export function FleetBodies() {
                 <button
                   key={row.key}
                   style={{ flexGrow: row.flights, background: `var(--cat-maker-${row.maker})` }}
-                  aria-label={`${copy(locale, body === 'narrow' ? 'Narrowbody' : 'Widebody', body === 'narrow' ? 'Узкофюзеляжные' : 'Широкофюзеляжные')} · ${row.maker} · ${flights(locale, row.flights)}`}
+                  aria-label={`${copy(locale, body === 'narrow' ? 'Narrowbody' : 'Widebody', body === 'narrow' ? 'Узкофюзеляжные' : 'Широкофюзеляжные')} · ${makerName(row.maker, locale)} · ${flights(locale, row.flights)}`}
                   onClick={() => {
                     if (isCurrent()) {
                       actions.add('bodies', body)
@@ -46,7 +48,7 @@ export function FleetBodies() {
                 body === 'narrow' ? 'Narrowbody' : 'Widebody',
                 body === 'narrow' ? 'Узкофюзеляжные' : 'Широкофюзеляжные',
               )}{' '}
-              {total}
+              {number(locale, total)}
             </p>
           </div>
         )
@@ -145,24 +147,25 @@ export function FleetRidgelines({ span }: { span: Span }) {
       {data.familyRows
         .filter((row) => row.minutes.length < row.flights || !sampleOf.get(row.key)?.length)
         .map((row) => (
-          <div key={row.key}>
-            <Button
-              variant="ghost"
+          <div className="ov3-fleet-family" key={row.key}>
+            <button
+              type="button"
               onClick={() => pick(row.family)}
               aria-label={`${filterLabel(locale)} · ${row.family}`}
             >
-              {row.family} · {flights(locale, row.flights)}
-            </Button>
+              {joinParts(row.family, flights(locale, row.flights))}
+            </button>
             <p>
               {copy(locale, 'Exact duration recorded:', 'Точная длительность указана:')}{' '}
-              {number(locale, row.minutes.length)} {copy(locale, 'of', 'из')}{' '}
-              {locale === 'ru' ? number(locale, row.flights) : flights(locale, row.flights)}
+              {noBreak(
+                `${number(locale, row.minutes.length)} ${copy(locale, 'of', 'из')} ${locale === 'ru' ? number(locale, row.flights) : flights(locale, row.flights)}`,
+              )}
             </p>
           </div>
         ))}
       {points.length > 0 && (
         <LazyChart
-          height={height + 64}
+          height={height}
           label={copy(locale, 'Flight length by type', 'Длительность по типам')}
         >
           {(inView) => (

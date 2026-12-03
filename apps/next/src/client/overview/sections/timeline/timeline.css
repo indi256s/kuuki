@@ -1,7 +1,7 @@
 .ov3-timeline {
   min-width: 0;
 }
-.ov3-timeline > .ov3-chart-caption {
+.ov3-timeline > .ov3-card-chart-header {
   margin: var(--space-4) 0 var(--space-3);
 }
 .ov3-timeline > .ov3-timeline-key {

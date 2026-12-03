@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import fixture from '../../../../../../packages/shared/src/overview/__fixtures__/n10.json'
 import type { OverviewGroundJourney, OverviewPayload } from '@kuuki/shared/overview/model'
 import { DEFAULT_PREFS, type OverviewPrefs } from '@kuuki/shared/overview/prefs'
+import type { Locale } from '../../../lib/format'
 import { OverviewProvider, useOverview } from '../store/overview-context'
 import { ZeroResult } from '../page/page-states'
 import { FilterBar } from './filter-bar'
@@ -35,13 +36,13 @@ function Filter() {
   const { filter } = useOverview()
   return <output aria-label="Active filters">{JSON.stringify(filter)}</output>
 }
-const mount = (payload: OverviewPayload, filter: OverviewPrefs['filter']) =>
+const mount = (payload: OverviewPayload, filter: OverviewPrefs['filter'], locale: Locale = 'en') =>
   render(
     <OverviewProvider
       payload={payload}
       prefs={{ ...structuredClone(DEFAULT_PREFS), filter }}
       ownerKey="owner"
-      locale="en"
+      locale={locale}
       saver={async (prefs) => prefs}
       live={false}
     >
@@ -50,6 +51,7 @@ const mount = (payload: OverviewPayload, filter: OverviewPrefs['filter']) =>
       <ZeroResult />
     </OverviewProvider>,
   )
+const bar = () => within(screen.getByRole('group', { name: 'Overview filters' }))
 afterEach(cleanup)
 
 it('hides the scope segment without ground data, even when a scope is stored', () => {
@@ -91,10 +93,137 @@ it('removes one chip at a time and offers Clear all once several conditions appl
   expect(screen.getByRole('button', { name: /^Filter$/ })).toHaveFocus()
   cleanup()
   mount(withGround, { airlines: ['BA'], countries: ['GB'] })
-  const bar = () => within(screen.getByRole('group', { name: 'Overview filters' }))
   const removals = bar().getAllByRole('button', { name: /^Remove / })
   expect(removals).toHaveLength(2)
   await user.click(removals[0])
   expect(bar().getAllByRole('button', { name: /^Remove / })).toHaveLength(1)
   expect(bar().getByRole('button', { name: /^Remove / })).toHaveFocus()
+})
+
+it('marks a lone period as the active filter and clears it back to All time', async () => {
+  const user = userEvent.setup()
+  mount(noGround, { period: { years: [2020] } })
+  expect(bar().getByRole('button', { name: 'Period: 2020' })).toHaveAttribute('data-active')
+  expect(bar().getByText('Filtered by period')).toBeTruthy()
+  const clear = bar().getByRole('button', { name: 'Clear period' })
+  expect(clear).toHaveTextContent(/^Clear$/)
+  await user.click(clear)
+  expect(screen.getByLabelText('Active filters')).toHaveTextContent('{}')
+  expect(bar().getByRole('button', { name: 'Period: All time' })).toHaveFocus()
+  expect(bar().queryByText('Filtered by period')).toBeNull()
+  cleanup()
+  mount(withGround, { scope: 'flights', period: { years: [2020] } })
+  await user.click(bar().getByRole('button', { name: 'Clear period' }))
+  expect(screen.getByLabelText('Active filters')).toHaveTextContent('{"scope":"flights"}')
+  expect(bar().getByRole('button', { name: 'Period: All time' })).toHaveFocus()
+  cleanup()
+  mount(noGround, { period: { from: '2020-01-01', to: '2020-03-31' } })
+  expect(bar().getByRole('button', { name: /^Period: / })).toHaveAttribute('data-active')
+  await user.click(bar().getByRole('button', { name: 'Clear period' }))
+  expect(screen.getByLabelText('Active filters')).toHaveTextContent('{}')
+})
+
+it('treats an empty year list as All time', () => {
+  mount(noGround, { period: { years: [] } })
+  expect(screen.getByLabelText('Active filters')).toHaveTextContent('{"period":{"years":[]}}')
+  expect(bar().getByRole('button', { name: 'Period: All time' })).not.toHaveAttribute('data-active')
+  expect(bar().queryByText('Filtered by period')).toBeNull()
+  expect(bar().queryByRole('button', { name: 'Clear period' })).toBeNull()
+})
+
+it('keeps the period note for a period with no other filter', () => {
+  mount(noGround, { airlines: ['BA'] })
+  expect(bar().queryByText('Filtered by period')).toBeNull()
+  expect(bar().queryByRole('button', { name: 'Clear period' })).toBeNull()
+  cleanup()
+  mount(noGround, { period: { years: [2020] }, airlines: ['BA'] })
+  expect(bar().getByRole('button', { name: 'Period: 2020' })).toHaveAttribute('data-active')
+  expect(bar().getByRole('button', { name: 'Clear all' })).toBeTruthy()
+  expect(bar().queryByText('Filtered by period')).toBeNull()
+  expect(bar().queryByRole('button', { name: 'Clear period' })).toBeNull()
+})
+
+it('words the period note and its reset in Russian', () => {
+  mount(noGround, { period: { years: [2020] } }, 'ru')
+  const group = within(screen.getByRole('group', { name: 'Фильтры обзора' }))
+  expect(group.getByText('Фильтр по периоду')).toBeTruthy()
+  expect(group.getByRole('button', { name: 'Сбросить период' })).toHaveTextContent(/^Сбросить$/)
+})
+
+it('tells assistive technology which trigger has its panel open', async () => {
+  const user = userEvent.setup()
+  mount(noGround, {})
+  const period = bar().getByRole('button', { name: 'Period: All time' }),
+    add = bar().getByRole('button', { name: /^Filter$/ })
+  for (const trigger of [period, add]) {
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  }
+  await user.click(period)
+  expect(await screen.findByRole('dialog', { name: 'Period' })).toBeTruthy()
+  expect(period).toHaveAttribute('aria-expanded', 'true')
+  expect(add).toHaveAttribute('aria-expanded', 'false')
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(period).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('expands only the chip whose panel is open', async () => {
+  const user = userEvent.setup()
+  mount(noGround, { airlines: ['BA'], countries: ['GB'] })
+  const airline = bar().getByRole('button', { name: /^Airline · / }),
+    country = bar().getByRole('button', { name: /^Country · / })
+  for (const chip of [airline, country]) {
+    expect(chip).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(chip).toHaveAttribute('aria-expanded', 'false')
+  }
+  await user.click(airline)
+  expect(await screen.findByRole('dialog', { name: 'Airline' })).toBeTruthy()
+  expect(airline).toHaveAttribute('aria-expanded', 'true')
+  expect(country).toHaveAttribute('aria-expanded', 'false')
+  expect(bar().getByRole('button', { name: /^Filter$/ })).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('calls a chip collapsed when the open panel belonged to the chip it replaced', async () => {
+  const user = userEvent.setup()
+  mount(noGround, { airlines: ['BA'] })
+  await user.click(bar().getByRole('button', { name: /^Airline · / }))
+  const dialog = await screen.findByRole('dialog', { name: 'Airline' })
+  await user.click(within(dialog).getByRole('checkbox', { checked: true }))
+  expect(bar().queryByRole('button', { name: /^Airline · / })).toBeNull()
+  await user.click(within(dialog).getAllByRole('checkbox')[0])
+  const replaced = bar().getByRole('button', { name: /^Airline · / })
+  expect(screen.getByRole('dialog', { name: 'Airline' })).toBeTruthy()
+  expect(replaced).toHaveAttribute('aria-expanded', 'false')
+  await user.click(replaced)
+  expect(await screen.findByRole('dialog', { name: 'Airline' })).toBeTruthy()
+  expect(replaced).toHaveAttribute('aria-expanded', 'true')
+})
+
+it('collapses the panel from its own trigger and switches panels in one click', async () => {
+  const user = userEvent.setup()
+  mount(noGround, {})
+  const period = bar().getByRole('button', { name: 'Period: All time' }),
+    add = bar().getByRole('button', { name: /^Filter$/ })
+  await user.click(period)
+  expect(await screen.findByRole('dialog', { name: 'Period' })).toBeTruthy()
+  await user.click(period)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(period).toHaveAttribute('aria-expanded', 'false')
+  expect(period).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(await screen.findByRole('dialog', { name: 'Period' })).toBeTruthy()
+  act(() => period.focus())
+  expect(screen.getByRole('dialog', { name: 'Period' })).toBeTruthy()
+  await user.keyboard('{Enter}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(period).toHaveAttribute('aria-expanded', 'false')
+  expect(period).toHaveFocus()
+  await user.click(period)
+  expect(await screen.findByRole('dialog', { name: 'Period' })).toBeTruthy()
+  await user.click(add)
+  expect(await screen.findByRole('dialog', { name: 'Filters' })).toBeTruthy()
+  expect(screen.queryByRole('dialog', { name: 'Period' })).toBeNull()
+  expect(add).toHaveAttribute('aria-expanded', 'true')
+  expect(period).toHaveAttribute('aria-expanded', 'false')
 })

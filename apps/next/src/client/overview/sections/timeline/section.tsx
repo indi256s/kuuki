@@ -14,10 +14,11 @@ import { KuukiChart } from '../../charts/kuuki-chart'
 import { ArcLine } from '../../charts/arc-line'
 import { ArcBrush } from '../../charts/arc-brush'
 import { LazyChart } from '../../charts/lazy-chart'
+import { holdSeparators } from '../../layout/separators'
 import { useOverview } from '../../store/overview-context'
 import { useOpenFlight } from '../../store/open-flight'
 import type { Span } from '../registry'
-import { copy, filterLabel, number } from '../rankings/display'
+import { copy, filterLabel, flights, number } from '../rankings/display'
 import {
   landmarkSummary,
   lapCrossings,
@@ -121,7 +122,10 @@ export function TimelineContent({ span }: { span: Span }) {
     valueKey === 'km'
       ? copy(locale, 'Cumulative distance', 'Накопленное расстояние')
       : copy(locale, 'Cumulative flights', 'Накопленные перелёты')
-  const unit = valueKey === 'km' ? copy(locale, 'km', 'км') : copy(locale, 'flights', 'перелётов')
+  const chartCaption =
+    valueKey === 'km' ? holdSeparators(`${odoCaption} · ${copy(locale, 'km', 'км')}`) : odoCaption
+  const reading = (row: (typeof dated)[number]) =>
+    `${row.date} · ${valueKey === 'km' ? formatDistanceKm(locale, row.km) : flights(locale, row.flights)}`
   const active = !!filter.period
   return (
     <div className="ov3-timeline" data-span={span}>
@@ -135,23 +139,26 @@ export function TimelineContent({ span }: { span: Span }) {
         </div>
         <IsoFigure figure={tapeFigure} className="iso-tape" />
       </div>
-      {series.dailyAvailable && (
-        <SegmentedControl
-          value={cumulativeMetric}
-          onChange={setCumulativeMetric}
-          label={copy(locale, 'Cumulative metric', 'Накопленный показатель')}
-          options={[
-            { value: 'km', label: copy(locale, 'Distance', 'Расстояние') },
-            { value: 'flights', label: copy(locale, 'Flights', 'Перелёты') },
-          ]}
-        />
-      )}
-      <h3 className="ov3-chart-caption">
-        {odoCaption} · {unit}
-      </h3>
+      <div className="ov3-card-chart-header">
+        <span className="ov3-card-chart-caption">
+          <span className="ov3-card-chart-caption-text">{chartCaption}</span>
+        </span>
+        {series.dailyAvailable && (
+          <SegmentedControl
+            dense
+            value={cumulativeMetric}
+            onChange={setCumulativeMetric}
+            label={copy(locale, 'Cumulative metric', 'Накопленный показатель')}
+            options={[
+              { value: 'km', label: copy(locale, 'Distance', 'Расстояние') },
+              { value: 'flights', label: copy(locale, 'Flights', 'Перелёты') },
+            ]}
+          />
+        )}
+      </div>
       {lapKey && <p className="ov3-timeline-key">{lapKey}</p>}
       <div className="ov3-odometer">
-        <LazyChart height={244} label={odoCaption}>
+        <LazyChart height={chartHeight(0)} label={odoCaption}>
           {(inView) => (
             <KuukiChart
               points={linePoints}
@@ -170,16 +177,19 @@ export function TimelineContent({ span }: { span: Span }) {
                     ]
                   : []),
               ]}
-              tip={(points) => (
-                <span>
-                  {points[0].label} {unit}
-                </span>
-              )}
+              tip={(points) => <span>{reading(points[0].datum)}</span>}
               table={{
                 caption: odoCaption,
                 columns: [
                   { key: 'date', label: copy(locale, 'Date', 'Дата') },
-                  { key: 'value', label: unit, numeric: true },
+                  {
+                    key: 'value',
+                    label:
+                      valueKey === 'km'
+                        ? copy(locale, 'Distance, km', 'Расстояние, км')
+                        : copy(locale, 'Flights', 'Перелёты'),
+                    numeric: true,
+                  },
                 ],
                 rows: dated.map((row) => ({ date: row.date, value: row[valueKey] })),
               }}
@@ -425,6 +435,7 @@ function ExactRange({ from, to, bounds, points, locale, active, onChange }: Exac
         inset={{ left: PLOT_LEFT, right: PLOT_RIGHT }}
         fromLabel={copy(locale, 'Range start', 'Начало периода')}
         toLabel={copy(locale, 'Range end', 'Конец периода')}
+        formatValue={date}
         onChange={(range) => setDraft({ from: epochToDay(range[0])!, to: epochToDay(range[1])! })}
         onCommit={commit}
       />

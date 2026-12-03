@@ -747,16 +747,16 @@
   color: var(--text-muted);
 }
 .import-question .ui-disclosure-trigger {
-  padding-inline: 0;
   color: var(--accent-text);
   font-size: 0.9375rem;
 }
+.import-question .ui-disclosure[data-layout='inline'] > .ui-disclosure-trigger {
+  max-inline-size: 100%;
+  margin-inline-start: 0;
+  padding-inline: 0;
+}
 .import-question .ui-disclosure-trigger .ui-disclosure-chevron {
   color: inherit;
-}
-.import-question .ui-disclosure-inner {
-  padding: 3px;
-  margin: -3px;
 }
 .import-question-done {
   list-style: none;

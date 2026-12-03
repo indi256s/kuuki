@@ -23,3 +23,18 @@ it('formats changing values using the requested locale and date style', async ()
   expect(formatMonthYear('en', '2027-02', 'short')).toBe('Feb 2027')
   expect(formatMonthYear('ru', '2027-02', 'long')).toBe('февраль 2027 г.')
 })
+
+it('capitalises a month that stands alone and leaves an invalid month as its number', async () => {
+  const { monthName, monthTitle } = await import('./format')
+  expect(monthName('ru', 7)).toBe('июль')
+  expect(monthTitle('ru', 7)).toBe('Июль')
+  expect(monthTitle('en', 7)).toBe('July')
+  expect(monthTitle('ru', 13)).toBe('13')
+})
+
+it('joins a pair with no-break spaces so it cannot wrap', async () => {
+  const { noBreak } = await import('./format')
+  expect(noBreak('DOH → AKL')).toBe('DOH\u00a0→\u00a0AKL')
+  expect(noBreak('DOH ↔ NRT ×3')).toBe('DOH\u00a0↔\u00a0NRT\u00a0×3')
+  expect(noBreak('TBS')).toBe('TBS')
+})

@@ -1,6 +1,5 @@
 import type { MakerKey } from '@kuuki/data/aircraft-makers'
 import type { Alliance } from '@kuuki/data/alliance-membership'
-import type { RegionKey } from '@kuuki/shared/theme/palette'
 import './ui.css'
 
 const allianceMarks = {
@@ -35,24 +34,6 @@ export function MakerSwatch({ maker, size = 12 }: { maker: MakerKey; size?: numb
       className="ui-maker-swatch"
       aria-hidden="true"
       style={{ width: size, height: size, backgroundColor: `var(--cat-maker-${maker})` }}
-    />
-  )
-}
-
-export function RegionSwatch({
-  region,
-  size = 12,
-}: {
-  region: RegionKey | 'unknown'
-  size?: number
-}) {
-  return region === 'unknown' ? (
-    <MakerSwatch maker="unknown" size={size} />
-  ) : (
-    <span
-      className="ui-maker-swatch"
-      aria-hidden="true"
-      style={{ width: size, height: size, backgroundColor: `var(--cat-region-${region})` }}
     />
   )
 }

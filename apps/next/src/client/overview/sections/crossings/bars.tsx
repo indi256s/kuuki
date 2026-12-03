@@ -19,12 +19,13 @@ type Props = {
 
 export const BAR_MARGIN = { top: 20, bottom: 30 }
 const BAND_MIN = 36,
-  BAND_MAX = 64
+  BAND_MAX = 64,
+  RADIUS = 2
 export const barsWidth = (years: number, available: number, min = BAND_MIN, max = BAND_MAX) =>
   Math.max(1, years) * Math.min(max, Math.max(min, available / Math.max(1, years)))
 export function CrossingBars({ points, ghosts, height, width, format, mark }: Props) {
   const plot = height - BAR_MARGIN.top - BAR_MARGIN.bottom
-  const up = Math.max(1, ...ghosts.map((row) => row.forward)) * 1.3,
+  const up = Math.max(1, ...ghosts.map((row) => row.forward)),
     down = Math.max(1, ...ghosts.map((row) => row.back)) * 1.3
   const zero = BAR_MARGIN.top + (plot * up) / (up + down),
     unit = plot / (up + down)
@@ -44,10 +45,12 @@ export function CrossingBars({ points, ghosts, height, width, format, mark }: Pr
                   y={zero - row.forward * unit}
                   width={w}
                   height={row.forward * unit}
-                  rx={3}
+                  rx={RADIUS}
                 />
               )}
-              {row.back > 0 && <rect x={x} y={zero} width={w} height={row.back * unit} rx={3} />}
+              {row.back > 0 && (
+                <rect x={x} y={zero} width={w} height={row.back * unit} rx={RADIUS} />
+              )}
             </g>
           )
         })}
@@ -67,12 +70,19 @@ export function CrossingBars({ points, ghosts, height, width, format, mark }: Pr
                 y={zero - row.forward * unit}
                 width={w}
                 height={row.forward * unit}
-                rx={3}
+                rx={RADIUS}
                 fill="var(--mark-1)"
               />
             )}
             {row.back > 0 && (
-              <rect x={x} y={zero} width={w} height={row.back * unit} rx={3} fill="var(--mark-2)" />
+              <rect
+                x={x}
+                y={zero}
+                width={w}
+                height={row.back * unit}
+                rx={RADIUS}
+                fill="var(--mark-2)"
+              />
             )}
             {(row.flights === 0 || row.forward > 0) && (
               <text

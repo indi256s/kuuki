@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { SectionId } from '@kuuki/shared/overview/prefs'
 import { useReorder } from './use-reorder'
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -189,4 +190,68 @@ it('remeasures only changed drag geometry and refreshes targets after autoscroll
   fireEvent.pointerUp(window, { pointerId: 1, clientX: 12, clientY: 170 })
   expect(onCommit).toHaveBeenCalledWith('rankings', 1)
   expect(disconnect).toHaveBeenCalledOnce()
+})
+
+const coarse = () =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('coarse') || query.includes('reduce'),
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+const touch = (header: Element) =>
+  fireEvent.pointerDown(header, {
+    button: 0,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType: 'touch',
+    clientX: 10,
+    clientY: 10,
+  })
+const touchMoveClaimed = () => {
+  const event = new Event('touchmove', { bubbles: true, cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+it('leaves a touch that moves 8px before the hold to the page scroll and ends the gesture', () => {
+  vi.useFakeTimers()
+  stack()
+  coarse()
+  const onCommit = vi.fn()
+  const { container } = render(<Flow onCommit={onCommit} announce={vi.fn()} />)
+  touch(container.querySelector('header')!)
+  expect(touchMoveClaimed()).toBe(false)
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: 18 })
+  expect(touchMoveClaimed()).toBe(false)
+  act(() => {
+    vi.advanceTimersByTime(400)
+  })
+  expect(container.querySelector('.ov3-ghost')).toBeNull()
+  expect(touchMoveClaimed()).toBe(false)
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 260 })
+  expect(onCommit).not.toHaveBeenCalled()
+})
+
+it('claims touch moves only once a 400ms hold has lifted the card', () => {
+  vi.useFakeTimers()
+  stack()
+  coarse()
+  const onCommit = vi.fn()
+  const { container } = render(<Flow onCommit={onCommit} announce={vi.fn()} />)
+  touch(container.querySelector('header')!)
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: 14 })
+  act(() => {
+    vi.advanceTimersByTime(399)
+  })
+  expect(container.querySelector('.ov3-ghost')).toBeNull()
+  expect(touchMoveClaimed()).toBe(false)
+  act(() => {
+    vi.advanceTimersByTime(1)
+  })
+  expect(container.querySelector('.ov3-ghost')).not.toBeNull()
+  expect(touchMoveClaimed()).toBe(true)
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 12, clientY: 260 })
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 12, clientY: 260 })
+  expect(onCommit).toHaveBeenCalledWith('rankings', 2)
+  expect(touchMoveClaimed()).toBe(false)
 })

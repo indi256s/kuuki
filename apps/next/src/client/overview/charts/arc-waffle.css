@@ -15,7 +15,8 @@
 
 .arc-waffle-name {
   color: var(--text);
-  font: 400 0.8125rem/2.25rem var(--font-sans);
+  padding-block: var(--space-2);
+  font: 400 0.8125rem/1.25rem var(--font-sans);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

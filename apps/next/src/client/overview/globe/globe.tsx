@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { matches, routeKey } from '@kuuki/shared/overview/filter'
 import { useOverview } from '../store/overview-context'
 import { GlobeCard, type GlobeCardProps } from './globe-card'
 import { legendFor, S, t } from '../copy'
-import { buildTimeline, replayDurationMs } from './replay'
+import { buildTimeline, monthCandidates, monthEndMs, replayDurationMs } from './replay'
 import { useReplay } from './use-replay'
 import { ReplayTransport } from './replay-transport'
 import type { MaplibreGlobeProps } from './maplibre-globe'
@@ -63,33 +63,49 @@ function GlobeSurface(props: Omit<MaplibreGlobeProps, 'onReady' | 'onError'>) {
   )
 }
 
-type Props = Pick<GlobeCardProps, 'topLeft' | 'onFullscreenChange'>
-export function OverviewGlobe({ topLeft, onFullscreenChange }: Props) {
+type Props = Pick<GlobeCardProps, 'topLeft' | 'onFullscreenChange'> & { blank?: boolean }
+export function OverviewGlobe({ topLeft, onFullscreenChange, blank }: Props) {
   const overview = useOverview()
   if (!overview.payload || !overview.scope || !overview.all) return null
   return (
-    <OwnedGlobe key={overview.ownerKey} topLeft={topLeft} onFullscreenChange={onFullscreenChange} />
+    <OwnedGlobe
+      key={overview.ownerKey}
+      topLeft={topLeft}
+      onFullscreenChange={onFullscreenChange}
+      blank={blank}
+    />
   )
 }
-function OwnedGlobe({ topLeft, onFullscreenChange }: Props) {
+function OwnedGlobe({ topLeft, onFullscreenChange, blank }: Props) {
   const { payload, scope, all, filter, locale, bus, actions, isCurrent } = useOverview()
   useEffect(() => () => onFullscreenChange?.(false), [onFullscreenChange])
   const host = useRef<HTMLDivElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
-  const [reduced, setReduced] = useState(true)
+  const [motion, setMotion] = useState({ reduced: true, read: false })
+  const reduced = motion.reduced
   const [playing, setPlaying] = useState(false)
   const [started, setStarted] = useState(false)
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const change = () => setReduced(query.matches)
+    const change = () => setMotion({ reduced: query.matches, read: true })
     change()
     query.addEventListener('change', change)
     return () => query.removeEventListener('change', change)
   }, [])
   const items = scope!.replay
+  const travelScope = scope!.figures.scope
   const durationMs = replayDurationMs(scope!.figures.flights)
-  const timeline = useMemo(() => buildTimeline(items, durationMs), [items, durationMs])
+  const timeline = useMemo(
+    () => (travelScope === 'ground' ? [] : buildTimeline(items, durationMs)),
+    [items, durationMs, travelScope],
+  )
   const replay = useReplay(timeline, durationMs, !playing, reduced, fullscreen, host, isCurrent)
+  const { seek } = replay
+  useLayoutEffect(() => {
+    if (!reduced || !started || !timeline.length) return
+    const months = monthCandidates(timeline, durationMs)
+    seek(monthEndMs(timeline, months, months.length - 1, durationMs), 'commit')
+  }, [reduced, started, seek, timeline, durationMs])
   const routeDistances = useMemo(() => {
     const distances = new Map<string, { km: number; weight: number; missing: boolean }>()
     for (const row of payload!.rows) {
@@ -111,7 +127,6 @@ function OwnedGlobe({ topLeft, onFullscreenChange }: Props) {
       ]),
     )
   }, [payload, filter])
-  const travelScope = scope!.figures.scope
   const legendLabel = t(legendFor(payload!.ground.length > 0, travelScope), locale)
   return (
     <div ref={host} className="globe-host">
@@ -119,12 +134,13 @@ function OwnedGlobe({ topLeft, onFullscreenChange }: Props) {
         locale={locale}
         legendLabel={legendLabel}
         topLeft={topLeft}
+        bare={blank}
         onFullscreenChange={(open) => {
           setFullscreen(open)
           onFullscreenChange?.(open)
         }}
         bottomLeft={
-          travelScope === 'ground' ? undefined : (
+          !motion.read || travelScope === 'ground' ? undefined : (
             <ReplayTransport
               key={`${payload!.etag}:${JSON.stringify(filter)}`}
               timeline={timeline}
@@ -138,7 +154,8 @@ function OwnedGlobe({ topLeft, onFullscreenChange }: Props) {
                 if (!paused) setStarted(true)
                 bus.setReplayStarted(!paused)
               }}
-              seek={replay.seek}
+              onOpen={() => setStarted(true)}
+              seek={seek}
               reduced={reduced}
               locale={locale}
             />

@@ -1,20 +1,29 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { RecordRef } from '@kuuki/shared/overview/model'
 import { EARTH_CIRCUMFERENCE_KM } from '@kuuki/shared/constants'
-import { isEmptyFilter, routeKey } from '@kuuki/shared/overview/filter'
+import { isEmptyFilter, routeArrow, routeKey } from '@kuuki/shared/overview/filter'
 import { SECTION_GATES } from '@kuuki/shared/overview/goals'
 import { dateInstant } from '@kuuki/shared/overview/records'
-import { formatCount, formatDateOnly, formatDuration } from '../../../../lib/format'
+import {
+  formatCount,
+  formatDateOnly,
+  formatDistanceKm,
+  formatDuration,
+  monthName,
+  monthTitle,
+  noBreak,
+} from '../../../../lib/format'
 import { Disclosure } from '../../../ui/disclosure'
 import { Button } from '../../../ui/button'
 import { StageRows } from '../../charts/stage-rows'
 import { LazyChart } from '../../charts/lazy-chart'
 import { TableView } from '../../charts/table-view'
-import { forms } from '../../copy'
+import { S, forms, t } from '../../copy'
 import { mapPin } from '../../iso/map'
 import { ChapterCard } from '../../layout/chapter-card'
+import { joinParts } from '../../layout/separators'
 import { reducedMotion } from '../../layout/drag-motion'
 import { useReading } from '../../layout/use-reading'
 import { useOverview } from '../../store/overview-context'
@@ -29,6 +38,17 @@ const keyOf = (route: Pick<Route, 'origin' | 'destination'>) =>
   `${route.origin}-${route.destination}`
 const arrow = (route: Pick<Route, 'origin' | 'destination'>) =>
   `${route.origin} → ${route.destination}`
+const pair = (route: Pick<Route, 'origin' | 'destination'>) =>
+  routeArrow(routeKey(route.origin, route.destination))
+const timesLonger = {
+  en: { one: '{count}× the shortest', other: '{count}× the shortest' },
+  ru: {
+    one: 'в {count} раз длиннее',
+    few: 'в {count} раза длиннее',
+    many: 'в {count} раз длиннее',
+    other: 'в {count} раза длиннее',
+  },
+}
 
 export function Section({ span }: { span: Span }) {
   const { scope, all, payload, filter, locale, aggregate, ownerKey, actions, bus, isCurrent } =
@@ -62,6 +82,7 @@ export function Section({ span }: { span: Span }) {
   )
   const reading = routes.find((route) => keyOf(route) === r.reading) ?? routes[0] ?? null
   const kmText = (route: Route) => number(locale, Math.round(route.km))
+  const km = (value: number) => formatDistanceKm(locale, value)
   const filterRoute = (route: Pick<Route, 'origin' | 'destination'>) => {
     if (isCurrent()) actions.add('routes', routeKey(route.origin, route.destination))
   }
@@ -81,8 +102,8 @@ export function Section({ span }: { span: Span }) {
             gated?.status === 'below'
               ? copy(
                   locale,
-                  `${number(locale, gated.have)} of ${flights(locale, gated.need)} required`,
-                  `Перелётов ${number(locale, gated.have)} из ${number(locale, gated.need)} нужных`,
+                  `${noBreak(`${number(locale, gated.have)} of ${flights(locale, gated.need)}`)} required`,
+                  `Перелётов ${noBreak(`${number(locale, gated.have)} из ${number(locale, gated.need)} нужных`)}`,
                 )
               : copy(locale, 'Distance unknown', 'Расстояние неизвестно'),
           action: (
@@ -93,7 +114,7 @@ export function Section({ span }: { span: Span }) {
                 if (isCurrent()) actions.clear()
               }}
             >
-              {copy(locale, 'Clear filter', 'Сбросить фильтр')}
+              {t(S.clearFilters, locale)}
             </Button>
           ),
         }}
@@ -106,6 +127,9 @@ export function Section({ span }: { span: Span }) {
   const lifetime = all?.records.status === 'ready' ? all.records.value : null
   const filtered = !isEmptyFilter(filter)
   const meaningfulRange = short && lead && short.value > 0 && short.value < lead.value
+  const times = meaningfulRange
+    ? noBreak(formatCount(locale, Math.round((lead.value / short.value) * 10) / 10, timesLonger))
+    : ''
   const places = (record: Pick<RecordRef, 'origin' | 'destination'>) =>
     [record.origin, record.destination]
       .map((iata) => airports?.[iata]?.city || airports?.[iata]?.name || iata)
@@ -115,8 +139,8 @@ export function Section({ span }: { span: Span }) {
       <p>
         {copy(
           locale,
-          `Whole journal: ${number(locale, lifetime.shortest.value)}–${number(locale, lifetime.longest.value)} km across ${flights(locale, all.figures.flights)}.`,
-          `Весь журнал: ${number(locale, lifetime.shortest.value)}–${number(locale, lifetime.longest.value)} км · ${flights(locale, all.figures.flights)}.`,
+          `Whole journal: ${number(locale, lifetime.shortest.value)}–${km(lifetime.longest.value)} across ${flights(locale, all.figures.flights)}.`,
+          `Весь журнал: ${joinParts(`${number(locale, lifetime.shortest.value)}–${km(lifetime.longest.value)}`, flights(locale, all.figures.flights))}.`,
         )}
       </p>
     ) : null
@@ -135,14 +159,10 @@ export function Section({ span }: { span: Span }) {
       </Button>
     ) : null
   const route = (record: Pick<RecordRef, 'origin' | 'destination'> | null) =>
-    record ? arrow(record) : '—'
+    record ? `${noBreak(`${record.origin} →`)} ${record.destination}` : '—'
   const filterRecord = (record: Pick<RecordRef, 'origin' | 'destination'> | null) => {
     if (record) filterRoute(record)
   }
-  const monthName = (month: number) =>
-    new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
-      new Date(`2000-${String(month).padStart(2, '0')}-01T00:00:00Z`),
-    )
   const leadFlight = lead?.flightNumber
     ? /^[A-Za-z]/.test(lead.flightNumber)
       ? lead.flightNumber
@@ -154,12 +174,12 @@ export function Section({ span }: { span: Span }) {
     {
       record: copy(locale, 'Longest flight', 'Самый длинный перелёт'),
       route: route(lead),
-      value: lead ? `${number(locale, lead.value)} ${copy(locale, 'km', 'км')}` : '—',
+      value: lead ? km(lead.value) : '—',
     },
     {
       record: copy(locale, 'Shortest flight', 'Самый короткий перелёт'),
       route: route(short),
-      value: short ? `${number(locale, short.value)} ${copy(locale, 'km', 'км')}` : '—',
+      value: short ? km(short.value) : '—',
     },
     {
       record: copy(locale, 'Busiest year', 'Самый активный год'),
@@ -171,24 +191,28 @@ export function Section({ span }: { span: Span }) {
   const rank = reading ? keys.indexOf(keyOf(reading)) : -1
   const ordinal = (n: number) =>
     locale === 'ru' ? `${n}-й` : (['1st', '2nd', '3rd', '4th', '5th'][n - 1] ?? `${n}th`)
+  const witness = (route: Route) =>
+    lead && routeKey(lead.origin, lead.destination) === routeKey(route.origin, route.destination)
+      ? lead
+      : route
   const caption: ReactNode = !reading
     ? copy(locale, 'Distance unknown', 'Расстояние неизвестно')
     : r.isHeadline
       ? copy(
           locale,
-          `Longest flight · ${arrow(reading)} · ${percent(reading.km / EARTH_CIRCUMFERENCE_KM)} of the equator`,
-          `Самый длинный перелёт · ${arrow(reading)} · ${percent(reading.km / EARTH_CIRCUMFERENCE_KM)} длины экватора`,
+          `Longest flight · ${noBreak(arrow(witness(reading)))} · ${noBreak(`${percent(reading.km / EARTH_CIRCUMFERENCE_KM)} of`)} the equator`,
+          `Самый длинный перелёт · ${noBreak(arrow(witness(reading)))} · ${noBreak(`${percent(reading.km / EARTH_CIRCUMFERENCE_KM)} длины`)} экватора`,
         )
       : copy(
           locale,
-          `${ordinal(rank + 1)} longest · ${arrow(reading)} · ${flights(locale, reading.flights)}`,
-          `${ordinal(rank + 1)} по длине · ${arrow(reading)} · ${flights(locale, reading.flights)}`,
+          `${ordinal(rank + 1)} longest · ${noBreak(pair(reading))} · ${flights(locale, reading.flights)}`,
+          `${ordinal(rank + 1)} по длине · ${noBreak(pair(reading))} · ${flights(locale, reading.flights)}`,
         )
   const chartCaption = copy(locale, 'Longest routes · km', 'Самые длинные маршруты · км')
   const points = routes.map((row) => ({
     key: keyOf(row),
     datum: row,
-    label: `${arrow(row)}, ${kmText(row)} ${copy(locale, 'km', 'км')}, ${flights(locale, row.flights)}`,
+    label: `${pair(row)}, ${kmText(row)} ${copy(locale, 'km', 'км')}, ${flights(locale, row.flights)}`,
   }))
   const appliedKeys = routes
     .filter((row) => filter.routes?.includes(routeKey(row.origin, row.destination)))
@@ -198,9 +222,7 @@ export function Section({ span }: { span: Span }) {
       <div className="ov3-record-small-grid">
         <div className="ov3-record-inset">
           <p>{copy(locale, 'Shortest flight', 'Самый короткий перелёт')}</p>
-          <strong>
-            {short ? `${number(locale, short.value)} ${copy(locale, 'km', 'км')}` : '—'}
-          </strong>
+          <strong>{short ? km(short.value) : '—'}</strong>
           <p className="ov3-record-route">{route(short)}</p>
           {short && <p>{places(short)}</p>}
           {meaningfulRange ? (
@@ -210,22 +232,18 @@ export function Section({ span }: { span: Span }) {
               <div className="ov3-record-range-labels">
                 <span>
                   {copy(locale, 'Shortest', 'Самый короткий')}
-                  <b>
-                    {number(locale, short.value)} {copy(locale, 'km', 'км')}
-                  </b>
+                  <b>{km(short.value)}</b>
                 </span>
                 <span>
                   {copy(locale, 'Longest', 'Самый длинный')}
-                  <b>
-                    {number(locale, lead.value)} {copy(locale, 'km', 'км')}
-                  </b>
+                  <b>{km(lead.value)}</b>
                 </span>
               </div>
               <p>
                 {copy(
                   locale,
-                  `Longest is about ${number(locale, Math.round((lead.value / short.value) * 10) / 10)}× the shortest · airport-to-airport`,
-                  `Самый длинный примерно в ${number(locale, Math.round((lead.value / short.value) * 10) / 10)} раза длиннее короткого · между аэропортами`,
+                  `Longest is about ${times} · airport-to-airport`,
+                  `Самый длинный примерно ${times} короткого · между аэропортами`,
                 )}
               </p>
             </>
@@ -239,11 +257,11 @@ export function Section({ span }: { span: Span }) {
             </p>
           )}
           {short && (
-            <Disclosure summary={copy(locale, 'Flight evidence', 'Данные перелёта')}>
+            <Disclosure summary={copy(locale, 'About this flight', 'Об этом перелёте')}>
               <p>
                 {places(short)}
                 {short.date && dateInstant(short.date) !== null
-                  ? ` · ${formatDateOnly(locale, short.date, 'medium')}`
+                  ? ` · ${noBreak(formatDateOnly(locale, short.date, 'medium'))}`
                   : ''}
               </p>
               <p>
@@ -273,7 +291,10 @@ export function Section({ span }: { span: Span }) {
                 className="ov3-record-months"
                 role="img"
                 aria-label={busy.months
-                  .map((month) => `${monthName(month.month)}: ${flights(locale, month.flights)}`)
+                  .map(
+                    (month) =>
+                      `${monthName(locale, month.month)}: ${flights(locale, month.flights)}`,
+                  )
                   .join('; ')}
               >
                 {busy.months.map((month) => (
@@ -294,30 +315,32 @@ export function Section({ span }: { span: Span }) {
                 ))}
               </div>
               <div className="ov3-record-range-labels">
-                <span>{monthName(1)}</span>
-                <span>{monthName(12)}</span>
+                <span>{monthTitle(locale, 1)}</span>
+                <span>{monthTitle(locale, 12)}</span>
               </div>
               <p>
-                {copy(locale, 'Peak', 'Пик')}: {monthName(busy.peakMonth)},{' '}
+                {copy(locale, 'Peak', 'Пик')}: {monthName(locale, busy.peakMonth)},{' '}
                 {flights(locale, busy.months[busy.peakMonth - 1].flights)}
               </p>
             </>
           )}
           {busy && (
-            <Disclosure summary={copy(locale, 'Year evidence', 'Данные года')}>
+            <Disclosure
+              summary={copy(locale, `About ${busy.year}`, `О ${noBreak(`${busy.year} годе`)}`)}
+            >
               <p>
                 {copy(
                   locale,
-                  `${monthName(busy.peakMonth)} accounts for ${number(locale, busy.months[busy.peakMonth - 1].flights)} of ${formatCount(locale, busy.flights, forms.flightsOf)} in ${busy.year}.`,
-                  `${monthName(busy.peakMonth)}: ${number(locale, busy.months[busy.peakMonth - 1].flights)} из ${formatCount(locale, busy.flights, forms.flightsOf)} за ${busy.year} год.`,
+                  `${monthTitle(locale, busy.peakMonth)} accounts for ${noBreak(`${number(locale, busy.months[busy.peakMonth - 1].flights)} of ${formatCount(locale, busy.flights, forms.flightsOf)}`)} in ${busy.year}.`,
+                  `${monthTitle(locale, busy.peakMonth)}: ${noBreak(`${number(locale, busy.months[busy.peakMonth - 1].flights)} из ${formatCount(locale, busy.flights, forms.flightsOf)}`)} за ${noBreak(`${busy.year} год`)}.`,
                 )}
               </p>
               {filtered && all && (
                 <p>
                   {copy(
                     locale,
-                    `Whole journal: ${flights(locale, all.figures.flights)}. Busiest year: ${lifetime?.busiestYear ? `${lifetime.busiestYear.year} · ${flights(locale, lifetime.busiestYear.flights)}` : '—'}.`,
-                    `Весь журнал: ${flights(locale, all.figures.flights)}. Самый активный год: ${lifetime?.busiestYear ? `${lifetime.busiestYear.year} · ${flights(locale, lifetime.busiestYear.flights)}` : '—'}.`,
+                    `Whole journal: ${flights(locale, all.figures.flights)}. Busiest year: ${lifetime?.busiestYear ? joinParts(String(lifetime.busiestYear.year), flights(locale, lifetime.busiestYear.flights)) : '—'}.`,
+                    `Весь журнал: ${flights(locale, all.figures.flights)}. Самый активный год: ${lifetime?.busiestYear ? joinParts(String(lifetime.busiestYear.year), flights(locale, lifetime.busiestYear.flights)) : '—'}.`,
                   )}
                 </p>
               )}
@@ -329,7 +352,7 @@ export function Section({ span }: { span: Span }) {
                     { key: 'flights', label: copy(locale, 'Flights', 'Перелёты'), numeric: true },
                   ],
                   rows: busy.months.map((month) => ({
-                    month: monthName(month.month),
+                    month: monthTitle(locale, month.month),
                     flights: month.flights,
                   })),
                 }}
@@ -348,33 +371,35 @@ export function Section({ span }: { span: Span }) {
         </div>
       </div>
       {!lead && (data.longestDuration || data.shortestDuration) && (
-        <Disclosure summary={copy(locale, 'Duration evidence', 'Данные длительности')}>
-          {[
-            {
-              label: copy(locale, 'Longest time in the air', 'Самый долгий перелёт'),
-              record: data.longestDuration,
-            },
-            {
-              label: copy(locale, 'Shortest time in the air', 'Самый быстрый перелёт'),
-              record: data.shortestDuration,
-            },
-          ].map(
-            ({ label, record }) =>
-              record && (
-                <div className="ov3-record-inset" key={label}>
-                  <p>{label}</p>
-                  <strong>{formatDuration(locale, record.value)}</strong>
-                  <p className="ov3-record-route">{arrow(record)}</p>
-                  <p>{places(record)}</p>
-                  <div className="ov3-record-actions">
-                    {affordance(record)}
-                    <Button dense variant="secondary" onClick={() => filterRecord(record)}>
-                      {copy(locale, 'Filter Overview', 'Фильтровать обзор')}
-                    </Button>
+        <Disclosure summary={copy(locale, 'Time in the air', 'Время в воздухе')}>
+          <div className="ov3-record-small-grid">
+            {[
+              {
+                label: copy(locale, 'Longest time in the air', 'Самый долгий перелёт'),
+                record: data.longestDuration,
+              },
+              {
+                label: copy(locale, 'Shortest time in the air', 'Самый быстрый перелёт'),
+                record: data.shortestDuration,
+              },
+            ].map(
+              ({ label, record }) =>
+                record && (
+                  <div className="ov3-record-inset" key={label}>
+                    <p>{label}</p>
+                    <strong>{formatDuration(locale, record.value)}</strong>
+                    <p className="ov3-record-route">{route(record)}</p>
+                    <p>{places(record)}</p>
+                    <div className="ov3-record-actions">
+                      {affordance(record)}
+                      <Button dense variant="secondary" onClick={() => filterRecord(record)}>
+                        {copy(locale, 'Filter Overview', 'Фильтровать обзор')}
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ),
-          )}
+                ),
+            )}
+          </div>
         </Disclosure>
       )}
       <TableView
@@ -394,7 +419,12 @@ export function Section({ span }: { span: Span }) {
     <div className="ov3-records" data-span={span}>
       <div className="ov3-record-inset ov3-record-lead">
         <p>{copy(locale, 'Longest flight', 'Самый длинный перелёт')}</p>
-        <p className="ov3-record-route">{route(lead)}</p>
+        <p
+          className="ov3-record-route"
+          style={{ '--route-ch': route(lead).length } as CSSProperties}
+        >
+          {route(lead)}
+        </p>
         <div className="ov3-record-actions">
           {affordance(lead)}
           <Button dense variant="secondary" onClick={() => filterRecord(lead)}>
@@ -409,17 +439,18 @@ export function Section({ span }: { span: Span }) {
           ].join(' → ')}
         </p>
         <strong>
-          {number(locale, lead.value)} <small>{copy(locale, 'km', 'км')}</small>
+          {noBreak(`${number(locale, lead.value)} `)}
+          <small>{copy(locale, 'km', 'км')}</small>
         </strong>
         <p>
-          {[
-            leadFlight,
-            lead.date && dateInstant(lead.date) !== null
-              ? formatDateOnly(locale, lead.date, 'medium')
-              : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {joinParts(
+            ...[
+              leadFlight,
+              lead.date && dateInstant(lead.date) !== null
+                ? noBreak(formatDateOnly(locale, lead.date, 'medium'))
+                : null,
+            ].filter((part) => part !== null),
+          )}
         </p>
         <div className="ov3-record-stats">
           <span>
@@ -432,7 +463,9 @@ export function Section({ span }: { span: Span }) {
             <span>
               {copy(locale, 'Straight-line speed', 'Скорость по прямой')}
               <strong>
-                {number(locale, Math.round(lead.speedKmh))} {copy(locale, 'km/h', 'км/ч')}
+                {noBreak(
+                  `${number(locale, Math.round(lead.speedKmh))} ${copy(locale, 'km/h', 'км/ч')}`,
+                )}
               </strong>
             </span>
           )}
@@ -441,7 +474,9 @@ export function Section({ span }: { span: Span }) {
             <strong>
               {lead.clockShiftMinutes === null
                 ? '—'
-                : `${lead.clockShiftMinutes > 0 ? '+' : ''}${number(locale, lead.clockShiftMinutes / 60)} ${copy(locale, 'h', 'ч')}`}
+                : noBreak(
+                    `${lead.clockShiftMinutes > 0 ? '+' : ''}${number(locale, lead.clockShiftMinutes / 60)} ${copy(locale, 'h', 'ч')}`,
+                  )}
             </strong>
           </span>
         </div>
@@ -452,8 +487,11 @@ export function Section({ span }: { span: Span }) {
           )}
         </div>
         <p>
-          {percent(lead.equatorShare)}{' '}
-          {copy(locale, 'of the way round the equator', 'длины экватора')}
+          {copy(
+            locale,
+            `${noBreak(`${percent(lead.equatorShare)} of`)} the way round the equator`,
+            `${noBreak(`${percent(lead.equatorShare)} длины`)} экватора`,
+          )}
         </p>
       </div>
     </div>
@@ -483,11 +521,12 @@ export function Section({ span }: { span: Span }) {
           filter.routes?.includes(routeKey(reading.origin, reading.destination))
             ? null
             : {
-                label: copy(locale, `Only ${arrow(reading)}`, `Только ${arrow(reading)}`),
+                label: copy(locale, `Only ${pair(reading)}`, `Только ${pair(reading)}`),
                 onPress: () => filterRoute(reading),
               },
       }}
       rollValue={r.picked}
+      onClear={r.clear}
       chart={{
         table: routes.length
           ? {
@@ -502,7 +541,7 @@ export function Section({ span }: { span: Span }) {
                 { key: 'flights', label: copy(locale, 'Flights', 'Перелёты'), numeric: true },
               ],
               rows: routes.map((row) => ({
-                route: arrow(row),
+                route: pair(row),
                 km: kmText(row),
                 flights: row.flights,
               })),
@@ -517,7 +556,7 @@ export function Section({ span }: { span: Span }) {
                   points={points}
                   value={(point) => point.datum.km}
                   format={(point) => kmText(point.datum)}
-                  name={(point) => arrow(point.datum)}
+                  name={(point) => pair(point.datum)}
                   mono
                   span={span}
                   selectedKey={r.reading}
@@ -538,11 +577,11 @@ export function Section({ span }: { span: Span }) {
           ) : null,
       }}
       details={{
-        heading: copy(locale, 'Record cabinet', 'Витрина рекордов'),
+        heading: copy(locale, 'Shortest flight and busiest year', 'Короткий перелёт, активный год'),
         more: witnesses
           ? [
               {
-                summary: copy(locale, 'Flight details', 'Данные перелёта'),
+                summary: copy(locale, 'About the longest flight', 'О самом длинном перелёте'),
                 content: witnesses,
               },
             ]

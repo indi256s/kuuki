@@ -33,25 +33,21 @@
 }
 .ov3-rhythm-more {
   justify-self: start;
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--text);
-  cursor: pointer;
-}
-.ov3-rhythm-more:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
-.ov3-activity-year {
+.ov3-activity-year,
+.ov3-rhythm-metric {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   color: var(--text);
 }
-.ov3-activity-year select {
+.ov3-rhythm-metric {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+.ov3-activity-year select,
+.ov3-rhythm-metric select {
   min-height: 44px;
   padding-inline: 12px;
   border: 1px solid var(--control-border);
@@ -60,7 +56,11 @@
   color: var(--text);
   font: inherit;
 }
-.ov3-activity-year select:focus-visible {
+.ov3-rhythm-metric select {
+  max-inline-size: 100%;
+}
+.ov3-activity-year select:focus-visible,
+.ov3-rhythm-metric select:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

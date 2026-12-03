@@ -3,7 +3,7 @@
 import { useId } from 'react'
 import { Check } from '@keyline-icons/react'
 import { formatCount, formatNumber } from '../../../lib/format'
-import { BUCKET_TOKENS, visitBucket } from '../../../lib/map-buckets'
+import { BUCKET_TOKENS, bucketIsWeak, visitBucket } from '../../../lib/map-buckets'
 import { forms, legendFor, S, t } from '../copy'
 import { useOverview } from '../store/overview-context'
 
@@ -53,6 +53,7 @@ export function CountryList() {
               {countries.map(({ code, visits }) => {
                 const name = names.of(code) ?? code
                 const active = filter.countries?.includes(code) ?? false
+                const bucket = visitBucket(visits)
                 return (
                   <li key={code}>
                     <button
@@ -67,7 +68,8 @@ export function CountryList() {
                       <span
                         className="globe-country-swatch"
                         aria-hidden="true"
-                        style={{ background: `var(${BUCKET_TOKENS[visitBucket(visits)]})` }}
+                        data-weak={bucketIsWeak(bucket) || undefined}
+                        style={{ background: `var(${BUCKET_TOKENS[bucket]})` }}
                       />
                       <span className="globe-country-name">{name}</span>
                       {active ? (

@@ -10,7 +10,6 @@
   font: 600 28px/32px var(--font-sans);
   letter-spacing: -0.03em;
   fill: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 .kc-svg .dot-ring-name {
   font: 400 13px/18px var(--font-sans);
@@ -18,4 +17,12 @@
 }
 .kc-svg [data-span='sheet'] .dot-ring-value {
   font-size: 24px;
+}
+.kc-svg .dot-ring-code {
+  font: 400 12px/16px var(--font-mono);
+  fill: var(--text-muted);
+}
+.kc-svg [data-picked] > .dot-ring-code {
+  font-weight: 600;
+  fill: var(--text);
 }

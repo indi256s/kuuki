@@ -7,6 +7,22 @@ export function heatBucket(value: number, max: number): HeatBucket | typeof HEAT
   if (!Number.isFinite(max) || max <= 0) return HEAT_MISSING
   return Math.min(4, Math.ceil((4 * value) / max)) as 1 | 2 | 3 | 4
 }
+export type MonthlyLevel =
+  | { level: 1 | 2 | 3 | 4; from: number; to: number }
+  | { level: 1 | 2 | 3 | 4; upTo: number }
+
+export function monthlyLevels(
+  metric: 'flights' | 'distanceKm' | 'durationMinutes',
+  max: number,
+): MonthlyLevel[] {
+  if (!Number.isFinite(max) || max <= 0) return []
+  return ([1, 2, 3, 4] as const).flatMap((level): MonthlyLevel[] => {
+    if (metric !== 'flights') return [{ level, upTo: (level * max) / 4 }]
+    const from = Math.floor(((level - 1) * max) / 4) + 1,
+      to = Math.floor((level * max) / 4)
+    return from > to ? [] : [{ level, from, to }]
+  })
+}
 export function measuredMonths(
   rows: ReadonlyArray<{ date: string; distanceKm: number | null; durationMinutes: number | null }>,
   metric: 'distanceKm' | 'durationMinutes',
@@ -23,4 +39,12 @@ export function monthStart(key: string): Date {
 }
 export function monthKey(date: Date): string {
   return date.toISOString().slice(0, 7)
+}
+export function openingYear(
+  journalYears: readonly number[],
+  selectionYears: readonly number[],
+  picked: number | null,
+): number {
+  if (picked !== null && journalYears.includes(picked)) return picked
+  return selectionYears.find((year) => journalYears.includes(year)) ?? journalYears[0]
 }
